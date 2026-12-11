@@ -1,0 +1,32 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace ConnectHub.Application.DTOs
+{
+    public class MessageResponse
+    {
+        public int Id { get; set; }
+
+        public int ConversationId { get; set; }
+
+        public int SenderId { get; set; }
+
+        public string SenderName { get; set; } = string.Empty;
+
+        public string? SenderImageUrl { get; set; }
+
+
+        public string Content { get; set; } = string.Empty;
+
+        public DateTime SentAt { get; set; }
+
+        // Message delivery time
+        public DateTime? DeliveredAt { get; set; }
+
+        // Message read time
+        public DateTime? ReadAt { get; set; }
+    }
+}

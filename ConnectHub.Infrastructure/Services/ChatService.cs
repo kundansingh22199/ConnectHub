@@ -1,0 +1,351 @@
+﻿
+using ConnectHub.Application.DTOs;
+using ConnectHub.Application.Interfaces;
+using ConnectHub.Domain.Entities;
+using ConnectHub.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace ConnectHub.Infrastructure.Services
+{
+    public class ChatService : IChatService
+    {
+        private readonly ApplicationDbContext _context;
+
+        public ChatService(ApplicationDbContext context)
+        {
+            _context = context;
+        }
+
+        // Get all conversations of logged-in user
+        public async Task<List<ConversationResponse>> GetConversationsAsync(
+            int userId)
+        {
+            var conversations = await _context.ConversationParticipants
+                .Where(x => x.UserId == userId)
+                .Select(x => new ConversationResponse
+                {
+                    Id = x.Conversation.Id,
+                    IsGroup = x.Conversation.IsGroup,
+
+                    DisplayName = x.Conversation.IsGroup
+                        ? "Group Chat"
+                        : x.Conversation.Participants
+                            .Where(p => p.UserId != userId)
+                            .Select(p => p.User.FullName)
+                            .FirstOrDefault() ?? "Unknown User",
+
+                    ProfileImageUrl = x.Conversation.IsGroup
+                        ? null
+                        : x.Conversation.Participants
+                            .Where(p => p.UserId != userId)
+                            .Select(p => p.User.ProfileImageUrl)
+                            .FirstOrDefault(),
+
+                    IsOnline = !x.Conversation.IsGroup &&
+                        x.Conversation.Participants
+                            .Where(p => p.UserId != userId)
+                            .Select(p => p.User.IsOnline)
+                            .FirstOrDefault(),
+
+                    OtherUserId = x.Conversation.IsGroup
+                        ? null
+                        : x.Conversation.Participants
+                            .Where(p => p.UserId != userId)
+                            .Select(p => (int?)p.UserId)
+                            .FirstOrDefault(),
+
+                    LastMessage = x.Conversation.Messages
+                        .OrderByDescending(m => m.SentAt)
+                        .Select(m => m.Content)
+                        .FirstOrDefault(),
+
+                    LastMessageAt = x.Conversation.Messages
+                        .OrderByDescending(m => m.SentAt)
+                        .Select(m => (DateTime?)m.SentAt)
+                        .FirstOrDefault(),
+
+                    LastSeenAt = x.Conversation.IsGroup
+                        ? null
+                        : x.Conversation.Participants
+                            .Where(p => p.UserId != userId)
+                            .Select(p => p.User.LastSeenAt)
+                            .FirstOrDefault()
+                })
+                .ToListAsync();
+
+            return conversations
+                .OrderByDescending(x => x.LastMessageAt)
+                .ToList();
+        }
+
+        // Get messages of a particular conversation
+        public async Task<List<MessageResponse>> GetMessagesAsync(
+            int conversationId,
+            int userId)
+        {
+            bool isParticipant = await IsParticipantAsync(
+                conversationId, userId);
+
+            if (!isParticipant)
+                return new List<MessageResponse>();
+
+            var messages = await _context.Messages
+                .Where(x => x.ConversationId == conversationId)
+                .OrderBy(x => x.SentAt)
+                .Select(x => new MessageResponse
+                {
+                    Id = x.Id,
+                    ConversationId = x.ConversationId,
+                    SenderId = x.SenderId,
+                    SenderName = x.Sender.FullName,
+                    SenderImageUrl = x.Sender.ProfileImageUrl,
+                    Content = x.Content,
+                    SentAt = x.SentAt,
+
+                    // Read receipt timestamps
+                    DeliveredAt = x.DeliveredAt,
+                    ReadAt = x.ReadAt
+                })
+                .ToListAsync();
+
+            return messages;
+        }
+
+        // Send a new message
+        public async Task<MessageResponse?> SendMessageAsync(
+            int conversationId,
+            int senderId,
+            string content)
+        {
+            if (string.IsNullOrWhiteSpace(content))
+                return null;
+
+            content = content.Trim();
+
+            if (content.Length > 5000)
+                return null;
+
+            bool isParticipant = await IsParticipantAsync(
+                conversationId, senderId);
+
+            if (!isParticipant)
+                return null;
+
+            var message = new Message
+            {
+                ConversationId = conversationId,
+                SenderId = senderId,
+                Content = content,
+                SentAt = DateTime.UtcNow
+            };
+
+            _context.Messages.Add(message);
+
+            await _context.SaveChangesAsync();
+
+            var sender = await _context.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == senderId);
+
+            if (sender == null)
+                return null;
+
+            return new MessageResponse
+            {
+                Id = message.Id,
+                ConversationId = message.ConversationId,
+                SenderId = message.SenderId,
+                SenderName = sender.FullName,
+                SenderImageUrl = sender.ProfileImageUrl,
+                Content = message.Content,
+                SentAt = message.SentAt,
+
+                // Read receipt timestamps
+                DeliveredAt = message.DeliveredAt,
+                ReadAt = message.ReadAt
+            };
+        }
+
+        // Check conversation membership
+        public async Task<bool> IsParticipantAsync(
+            int conversationId,
+            int userId)
+        {
+            return await _context.ConversationParticipants
+                .AnyAsync(x =>
+                    x.ConversationId == conversationId &&
+                    x.UserId == userId);
+        }
+
+        // Get all users except logged-in user
+        public async Task<List<UserResponse>> GetAllUsersAsync(
+            int currentUserId)
+        {
+            var users = await _context.Users
+                .AsNoTracking()
+                .Where(x => x.Id != currentUserId)
+                .OrderBy(x => x.FullName)
+                .Select(x => new UserResponse
+                {
+                    Id = x.Id,
+                    FullName = x.FullName,
+                    Email = x.Email,
+                    ProfileImageUrl = x.ProfileImageUrl,
+                    IsOnline = x.IsOnline,
+                    LastSeenAt = x.LastSeenAt
+                })
+                .ToListAsync();
+
+            return users;
+        }
+
+        // Start a new one-to-one conversation
+        public async Task<int> StartConversationAsync(
+            int currentUserId,
+            int otherUserId)
+        {
+            if (currentUserId <= 0 || otherUserId <= 0 ||
+                currentUserId == otherUserId)
+            {
+                return 0;
+            }
+
+            bool currentUserExists = await _context.Users
+                .AnyAsync(x => x.Id == currentUserId);
+
+            bool otherUserExists = await _context.Users
+                .AnyAsync(x => x.Id == otherUserId);
+
+            if (!currentUserExists || !otherUserExists)
+                return 0;
+
+            var existingConversationId =
+                await _context.ConversationParticipants
+                    .Where(x =>
+                        x.UserId == currentUserId &&
+                        !x.Conversation.IsGroup &&
+                        x.Conversation.Participants.Count() == 2 &&
+                        x.Conversation.Participants.Any(
+                            p => p.UserId == otherUserId))
+                    .Select(x => x.ConversationId)
+                    .FirstOrDefaultAsync();
+
+            if (existingConversationId > 0)
+                return existingConversationId;
+
+            var conversation = new Conversation
+            {
+                IsGroup = false,
+                CreatedAt = DateTime.UtcNow,
+
+                Participants = new List<ConversationParticipant>
+                {
+                    new ConversationParticipant
+                    {
+                        UserId = currentUserId,
+                        JoinedAt = DateTime.UtcNow
+                    },
+                    new ConversationParticipant
+                    {
+                        UserId = otherUserId,
+                        JoinedAt = DateTime.UtcNow
+                    }
+                }
+            };
+
+            _context.Conversations.Add(conversation);
+
+            await _context.SaveChangesAsync();
+
+            return conversation.Id;
+        }
+
+        // Update user's online/offline status
+        public async Task UpdateUserOnlineStatusAsync(
+            int userId,
+            bool isOnline)
+        {
+            var user = await _context.Users
+                .FirstOrDefaultAsync(x => x.Id == userId);
+
+            if (user == null)
+                return;
+
+            user.IsOnline = isOnline;
+            user.UpdatedAt = DateTime.UtcNow;
+
+            if (!isOnline)
+            {
+                user.LastSeenAt = DateTime.UtcNow;
+            }
+
+            await _context.SaveChangesAsync();
+        }
+
+        // Update user's last seen time
+        public async Task UpdateUserLastSeenAsync(int userId)
+        {
+            var user = await _context.Users
+                .FirstOrDefaultAsync(x => x.Id == userId);
+
+            if (user == null)
+                return;
+
+            user.LastSeenAt = DateTime.UtcNow;
+            user.UpdatedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+        }
+        // Mark received messages as Delivered
+        public async Task MarkMessagesAsDeliveredAsync(
+            int conversationId,
+            int receiverId)
+        {
+            bool isParticipant = await IsParticipantAsync(
+                conversationId, receiverId);
+
+            if (!isParticipant)
+                return;
+
+            var messages = await _context.Messages
+                .Where(x =>
+                    x.ConversationId == conversationId &&
+                    x.SenderId != receiverId &&
+                    x.DeliveredAt == null)
+                .ToListAsync();
+
+            foreach (var message in messages)
+            {
+                message.DeliveredAt = DateTime.UtcNow;
+            }
+
+            await _context.SaveChangesAsync();
+        }
+        // Mark received messages as Seen
+        public async Task MarkMessagesAsReadAsync(
+            int conversationId,
+            int readerId)
+        {
+            bool isParticipant = await IsParticipantAsync(
+                conversationId, readerId);
+
+            if (!isParticipant)
+                return;
+
+            var messages = await _context.Messages
+                .Where(x =>
+                    x.ConversationId == conversationId &&
+                    x.SenderId != readerId &&
+                    x.ReadAt == null)
+                .ToListAsync();
+
+            foreach (var message in messages)
+            {
+                message.DeliveredAt ??= DateTime.UtcNow;
+                message.ReadAt = DateTime.UtcNow;
+            }
+
+            await _context.SaveChangesAsync();
+        }
+    }
+}

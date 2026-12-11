@@ -1,0 +1,1563 @@
+﻿@model List<ConnectHub.Application.DTOs.MessageResponse>
+
+@{
+    ViewData["Title"] = "Conversation";
+
+    int currentUserId = int.TryParse(
+        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+        out int parsedUserId
+    ) ? parsedUserId : 0;
+}
+
+<div class="container mt-4" style="max-width:850px;">
+
+    <div class="card shadow border-0 rounded-4">
+
+        <!-- Chat Header -->
+        <div class="card-header bg-primary text-white p-3">
+
+            <div class="d-flex align-items-center justify-content-between">
+
+                <div>
+                    <h5 class="mb-1">
+                        @ViewBag.ChatUserName
+                    </h5>
+
+                    <!-- Online / Offline Status -->
+                    <div class="small"
+                         data-user-status="@ViewBag.ChatUserId"
+                         data-chat-header-status>
+
+                        @if (ViewBag.ChatUserIsOnline == true)
+                        {
+                            <span class="text-white">● Online</span>
+                        }
+                        else if (ViewBag.ChatUserLastSeen != null)
+                        {
+                            <span class="text-white-50">
+                                ● Last seen:
+                                @(((DateTime)ViewBag.ChatUserLastSeen)
+                                                            .ToLocalTime()
+                                                            .ToString("dd MMM, hh:mm tt"))
+                        </span>
+                                                }
+                        else
+                        {
+                            <span class="text-white-50">● Offline</span>
+                        }
+
+                    </div>
+
+                    <!-- Typing Indicator -->
+                    <div id="typingIndicator"
+                         class="small text-white mt-1"
+                         style="display:none;">
+                    </div>
+
+                </div>
+
+                <!-- Calling Buttons -->
+                <div class="d-flex gap-2 align-items-center">
+
+                    <button type="button"
+                            id="audioCallButton"
+                            class="btn btn-light btn-sm"
+                            title="Audio Call">
+                        <i class="bi bi-telephone-fill"></i>
+                    </button>
+
+                    <button type="button"
+                            id="videoCallButton"
+                            class="btn btn-light btn-sm"
+                            title="Video Call">
+                        <i class="bi bi-camera-video-fill"></i>
+                    </button>
+
+                    <a asp-controller="Chat"
+                       asp-action="Index"
+                       class="btn btn-light btn-sm">
+                        Back
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+        <!-- Active Call Panel -->
+        <!-- Active Call Panel -->
+        <div id="activeCallPanel"
+             class="card-body text-center bg-light"
+             style="display:none;">
+
+            <h5 id="callStatus">Connecting Call...</h5>
+
+            <!-- Video Area -->
+            <div id="videoCallArea"
+                 class="row g-2 mb-3"
+                 style="display:none;">
+
+                <div class="col-6">
+                    <video id="localVideo"
+                           autoplay
+                           muted
+                           playsinline
+                           class="w-100 rounded-3 bg-dark"
+                           style="max-height:250px;">
+                    </video>
+                    <small class="text-muted">You</small>
+                </div>
+
+                <div class="col-6">
+                    <video id="remoteVideo"
+                           autoplay
+                           playsinline
+                           class="w-100 rounded-3 bg-dark"
+                           style="max-height:250px;">
+                    </video>
+                    <small class="text-muted">Remote User</small>
+                </div>
+
+            </div>
+
+            <!-- Audio Elements -->
+            <audio id="localAudio" autoplay muted></audio>
+            <audio id="remoteAudio" autoplay></audio>
+
+            <div class="mt-3">
+
+                <button type="button"
+                        id="endCallButton"
+                        class="btn btn-danger">
+                    <i class="bi bi-telephone-x-fill"></i>
+                    End Call
+                </button>
+
+            </div>
+
+        </div>
+        <!-- Messages -->
+        <div class="card-body"
+             id="messageContainer"
+             style="height:450px;overflow-y:auto;">
+
+            @if (Model == null || !Model.Any())
+            {
+                <div class="text-center text-muted mt-5"
+                     id="emptyMessage">
+                    No messages yet. Start chatting!
+                </div>
+            }
+            else
+            {
+                @foreach (var message in Model)
+                {
+                    bool isMine = message.SenderId == currentUserId;
+
+                    <div class="d-flex mb-3
+                                        @(isMine ? "justify-content-end" : "justify-content-start")"
+                         data-message-id="@message.Id"
+                         data-sender-id="@message.SenderId">
+
+                        <div class="p-3 rounded-3"
+                             style="max-width:75%;
+                                            background:@(isMine ? "#d1e7dd" : "#f1f1f1");">
+
+                            @if (!isMine)
+                            {
+                                <small class="fw-bold d-block mb-1">
+                                    @message.SenderName
+                                </small>
+                            }
+
+                            <div>@message.Content</div>
+
+                            <div class="d-flex justify-content-end align-items-center gap-2 mt-1">
+
+                                <small class="text-muted">
+                                    @message.SentAt.ToLocalTime().ToString("hh:mm tt")
+                                </small>
+
+                                @if (isMine)
+                                {
+                                    <small id="message-status-@message.Id"
+                                           class="message-status
+                                                              @(message.ReadAt.HasValue
+                                                                                                 ? "text-primary"
+                                                                                                 : "text-secondary")"
+                               title="@(message.ReadAt.HasValue
+                                                                                     ? "Seen"
+                                                                                     : message.DeliveredAt.HasValue
+                                                                                         ? "Delivered"
+                                                                                         : "Sent")">
+
+                            @if (message.ReadAt.HasValue)
+                                        {
+                                            <span>✓✓</span>
+                                        }
+                                        else if (message.DeliveredAt.HasValue)
+                                        {
+                                            <span>✓✓</span>
+                                        }
+                                        else
+                                        {
+                                            <span>✓</span>
+                                        }
+
+                                    </small>
+                                }
+
+                            </div>
+
+                        </div>
+
+                    </div>
+                }
+            }
+
+        </div>
+
+        <!-- Message Input -->
+        <div class="card-footer bg-white p-3">
+
+            <form id="sendMessageForm">
+
+                <div class="input-group">
+
+                    <input type="text"
+                           id="messageInput"
+                           class="form-control"
+                           placeholder="Type your message..."
+                           maxlength="5000"
+                           autocomplete="off" />
+
+                    <button type="submit"
+                            id="sendButton"
+                            class="btn btn-primary"
+                            disabled>
+                        Send
+                    </button>
+
+                </div>
+
+            </form>
+
+            <small class="text-muted" id="connectionStatus">
+                Connecting to chat...
+            </small>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+@section Scripts {
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+
+    <script>
+
+        // =====================================
+        // CURRENT USER AND CONVERSATION DETAILS
+        // =====================================
+
+        const conversationId = @ViewBag.ConversationId;
+        const currentUserId = @currentUserId;
+        const chatUserId = @(ViewBag.ChatUserId ?? 0);
+
+        // HTML Elements
+        const messageContainer =
+            document.getElementById("messageContainer");
+
+        const messageInput =
+            document.getElementById("messageInput");
+
+        const sendMessageForm =
+            document.getElementById("sendMessageForm");
+
+        const sendButton =
+            document.getElementById("sendButton");
+
+        const connectionStatus =
+            document.getElementById("connectionStatus");
+
+        const typingIndicator =
+            document.getElementById("typingIndicator");
+
+        const audioCallButton =
+            document.getElementById("audioCallButton");
+
+        const videoCallButton =
+            document.getElementById("videoCallButton");
+
+        // Typing variables
+        let typingTimer = null;
+        let isTyping = false;
+
+
+        // =====================================
+        // SCROLL TO LATEST MESSAGE
+        // =====================================
+
+        function scrollToBottom() {
+
+            messageContainer.scrollTop =
+                messageContainer.scrollHeight;
+
+        }
+
+        scrollToBottom();
+
+
+        // =====================================
+        // CHAT SIGNALR CONNECTION
+        // =====================================
+
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/chatHub")
+            .withAutomaticReconnect()
+            .build();
+
+
+        // =====================================
+        // MESSAGE STATUS UPDATE
+        // =====================================
+
+        function updateMyMessageStatuses(status) {
+
+            const statusElements =
+                messageContainer.querySelectorAll(".message-status");
+
+            statusElements.forEach(function (element) {
+
+                if (status === "delivered") {
+
+                    if (element.dataset.status !== "seen") {
+
+                        element.innerHTML = "✓✓";
+
+                        element.className =
+                            "message-status text-secondary";
+
+                        element.title = "Delivered";
+
+                        element.dataset.status = "delivered";
+                    }
+
+                }
+                else if (status === "seen") {
+
+                    element.innerHTML = "✓✓";
+
+                    element.className =
+                        "message-status text-primary";
+
+                    element.title = "Seen";
+
+                    element.dataset.status = "seen";
+                }
+
+            });
+
+        }
+
+
+        // =====================================
+        // RECEIVE MESSAGE
+        // =====================================
+
+        connection.on("ReceiveMessage", async function (message) {
+
+            const messageDiv = document.createElement("div");
+
+            const isMine =
+                Number(message.senderId) === Number(currentUserId);
+
+            messageDiv.className =
+                "d-flex mb-3 " +
+                (isMine
+                    ? "justify-content-end"
+                    : "justify-content-start");
+
+            messageDiv.dataset.messageId = message.id;
+            messageDiv.dataset.senderId = message.senderId;
+
+            const messageBox = document.createElement("div");
+
+            messageBox.className = "p-3 rounded-3";
+            messageBox.style.maxWidth = "75%";
+
+            messageBox.style.background =
+                isMine ? "#d1e7dd" : "#f1f1f1";
+
+
+            // Sender Name
+            if (!isMine) {
+
+                const senderName = document.createElement("small");
+
+                senderName.className = "fw-bold d-block mb-1";
+
+                senderName.textContent = message.senderName;
+
+                messageBox.appendChild(senderName);
+
+            }
+
+
+            // Message Content
+            const content = document.createElement("div");
+
+            content.textContent = message.content;
+
+            messageBox.appendChild(content);
+
+
+            // Time and Status Container
+            const footer = document.createElement("div");
+
+            footer.className =
+                "d-flex justify-content-end align-items-center gap-2 mt-1";
+
+
+            // Message Time
+            const time = document.createElement("small");
+
+            time.className = "text-muted";
+
+            time.textContent =
+                new Date(message.sentAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit"
+                });
+
+            footer.appendChild(time);
+
+
+            // Own Message Status
+            if (isMine) {
+
+                const status = document.createElement("small");
+
+                status.className = "message-status text-secondary";
+
+                status.textContent = "✓";
+
+                status.title = "Sent";
+
+                status.dataset.status = "sent";
+
+                status.id = "message-status-" + message.id;
+
+                footer.appendChild(status);
+
+            }
+
+
+            messageBox.appendChild(footer);
+
+            messageDiv.appendChild(messageBox);
+
+            const emptyMessage =
+                document.getElementById("emptyMessage");
+
+            if (emptyMessage) {
+                emptyMessage.remove();
+            }
+
+            messageContainer.appendChild(messageDiv);
+
+            scrollToBottom();
+
+            typingIndicator.style.display = "none";
+
+
+            // Automatically mark incoming message as Delivered and Seen
+            if (!isMine) {
+
+                try {
+
+                    await connection.invoke(
+                        "MarkMessagesAsDelivered",
+                        conversationId
+                    );
+
+                    await connection.invoke(
+                        "MarkMessagesAsRead",
+                        conversationId
+                    );
+
+                }
+                catch (error) {
+
+                    console.error("Read Receipt Error:", error);
+
+                }
+
+            }
+
+        });
+
+
+        // =====================================
+        // RECEIVE DELIVERED NOTIFICATION
+        // =====================================
+
+        connection.on("MessagesDelivered", function (receiverId) {
+
+            if (Number(receiverId) === Number(chatUserId)) {
+
+                updateMyMessageStatuses("delivered");
+
+            }
+
+        });
+
+
+        // =====================================
+        // RECEIVE SEEN NOTIFICATION
+        // =====================================
+
+        connection.on("MessagesRead", function (readerId) {
+
+            if (Number(readerId) === Number(chatUserId)) {
+
+                updateMyMessageStatuses("seen");
+
+            }
+
+        });
+
+
+        // =====================================
+        // RECEIVE TYPING NOTIFICATION
+        // =====================================
+
+        connection.on("UserTyping", function (userId) {
+
+            if (Number(userId) === Number(chatUserId)) {
+
+                typingIndicator.textContent = "Typing...";
+
+                typingIndicator.style.display = "block";
+
+            }
+
+        });
+
+
+        // =====================================
+        // RECEIVE STOPPED TYPING NOTIFICATION
+        // =====================================
+
+        connection.on("UserStoppedTyping", function (userId) {
+
+            if (Number(userId) === Number(chatUserId)) {
+
+                typingIndicator.style.display = "none";
+
+            }
+
+        });
+
+
+        // =====================================
+        // MARK MESSAGES AS DELIVERED AND SEEN
+        // =====================================
+
+        async function markMessagesAsRead() {
+
+            await connection.invoke(
+                "MarkMessagesAsDelivered",
+                conversationId
+            );
+
+            await connection.invoke(
+                "MarkMessagesAsRead",
+                conversationId
+            );
+
+        }
+
+
+        // =====================================
+        // START CHAT SIGNALR CONNECTION
+        // =====================================
+
+        async function startConnection() {
+
+            try {
+
+                await connection.start();
+
+                await connection.invoke(
+                    "JoinConversation",
+                    conversationId
+                );
+
+                await markMessagesAsRead();
+
+                connectionStatus.textContent = "Connected";
+
+                sendButton.disabled = false;
+
+                console.log("ChatHub Connected");
+
+            }
+            catch (error) {
+
+                connectionStatus.textContent =
+                    "Connection failed. Please refresh.";
+
+                sendButton.disabled = true;
+
+                console.error("Chat Connection Error:", error);
+
+            }
+
+        }
+
+
+        // =====================================
+        // CHAT RECONNECT
+        // =====================================
+
+        connection.onreconnected(async function () {
+
+            try {
+
+                await connection.invoke(
+                    "JoinConversation",
+                    conversationId
+                );
+
+                await markMessagesAsRead();
+
+                connectionStatus.textContent = "Connected";
+
+                sendButton.disabled = false;
+
+                console.log("ChatHub Reconnected");
+
+            }
+            catch (error) {
+
+                console.error("Chat Rejoin Error:", error);
+
+            }
+
+        });
+
+
+        connection.onreconnecting(function () {
+
+            sendButton.disabled = true;
+
+            connectionStatus.textContent = "Reconnecting...";
+
+        });
+
+
+        connection.onclose(function () {
+
+            sendButton.disabled = true;
+
+            connectionStatus.textContent = "Disconnected";
+
+            typingIndicator.style.display = "none";
+
+            isTyping = false;
+
+            clearTimeout(typingTimer);
+
+        });
+
+
+        startConnection();
+
+
+        // =====================================
+        // TYPING NOTIFICATION
+        // =====================================
+
+        messageInput.addEventListener("input", async function () {
+
+            if (connection.state !== signalR.HubConnectionState.Connected) {
+                return;
+            }
+
+            if (messageInput.value.trim().length > 0) {
+
+                if (!isTyping) {
+
+                    isTyping = true;
+
+                    try {
+
+                        await connection.invoke(
+                            "UserTyping",
+                            conversationId
+                        );
+
+                    }
+                    catch (error) {
+
+                        isTyping = false;
+
+                        console.error("Typing Error:", error);
+
+                    }
+
+                }
+
+                clearTimeout(typingTimer);
+
+                typingTimer = setTimeout(async function () {
+
+                    isTyping = false;
+
+                    try {
+
+                        await connection.invoke(
+                            "UserStoppedTyping",
+                            conversationId
+                        );
+
+                    }
+                    catch (error) {
+
+                        console.error("Stop Typing Error:", error);
+
+                    }
+
+                }, 1000);
+
+            }
+            else {
+
+                clearTimeout(typingTimer);
+
+                if (isTyping) {
+
+                    isTyping = false;
+
+                    try {
+
+                        await connection.invoke(
+                            "UserStoppedTyping",
+                            conversationId
+                        );
+
+                    }
+                    catch (error) {
+
+                        console.error("Stop Typing Error:", error);
+
+                    }
+
+                }
+
+            }
+
+        });
+
+
+        // =====================================
+        // SEND MESSAGE
+        // =====================================
+
+        sendMessageForm.addEventListener("submit", async function (e) {
+
+            e.preventDefault();
+
+            const message = messageInput.value.trim();
+
+            if (!message ||
+                connection.state !== signalR.HubConnectionState.Connected) {
+                return;
+            }
+
+            sendButton.disabled = true;
+
+            try {
+
+                clearTimeout(typingTimer);
+
+                if (isTyping) {
+
+                    isTyping = false;
+
+                    await connection.invoke(
+                        "UserStoppedTyping",
+                        conversationId
+                    );
+
+                }
+
+                await connection.invoke(
+                    "SendMessage",
+                    conversationId,
+                    message
+                );
+
+                messageInput.value = "";
+
+                messageInput.focus();
+
+            }
+            catch (error) {
+
+                console.error("Send Message Error:", error);
+
+                alert("Message send nahi hua.");
+
+            }
+            finally {
+
+                sendButton.disabled =
+                    connection.state !== signalR.HubConnectionState.Connected;
+
+            }
+
+        });
+
+
+
+        // =====================================
+        // CALL HUB CONNECTION
+        // =====================================
+
+
+        // =====================================
+        // CALL HUB CONNECTION
+        // =====================================
+
+        const callConnection = new signalR.HubConnectionBuilder()
+            .withUrl("/callHub")
+            .withAutomaticReconnect()
+            .build();
+
+
+        // =====================================
+        // CALL UI ELEMENTS
+        // =====================================
+
+        const activeCallPanel = document.getElementById("activeCallPanel");
+        const callStatus = document.getElementById("callStatus");
+        const endCallButton = document.getElementById("endCallButton");
+
+        const localAudio = document.getElementById("localAudio");
+        const remoteAudio = document.getElementById("remoteAudio");
+
+        const localVideo = document.getElementById("localVideo");
+        const remoteVideo = document.getElementById("remoteVideo");
+        const videoCallArea = document.getElementById("videoCallArea");
+
+
+        // =====================================
+        // CALL VARIABLES
+        // =====================================
+
+        let activeCallUserId = null;
+        let activeCallType = null;
+
+        let peerConnection = null;
+        let localStream = null;
+
+        let pendingIceCandidates = [];
+
+        const rtcConfiguration = {
+            iceServers: [
+                {
+                    urls: "stun:stun.l.google.com:19302"
+                }
+            ]
+        };
+
+
+        // =====================================
+        // SHOW CALL PANEL
+        // =====================================
+
+        function showCallPanel(message) {
+
+            activeCallPanel.style.display = "block";
+            callStatus.textContent = message;
+
+            videoCallArea.style.display =
+                activeCallType === "Video" ? "flex" : "none";
+        }
+
+
+        // =====================================
+        // CLOSE WEBRTC CONNECTION
+        // =====================================
+
+        function closePeerConnection() {
+
+            if (localStream) {
+
+                localStream.getTracks().forEach(track => {
+                    track.stop();
+                });
+
+                localStream = null;
+            }
+
+            if (peerConnection) {
+
+                peerConnection.ontrack = null;
+                peerConnection.onicecandidate = null;
+
+                peerConnection.close();
+                peerConnection = null;
+            }
+
+            pendingIceCandidates = [];
+
+            localAudio.srcObject = null;
+            remoteAudio.srcObject = null;
+
+            localVideo.srcObject = null;
+            remoteVideo.srcObject = null;
+        }
+
+
+        // =====================================
+        // HIDE CALL PANEL
+        // =====================================
+
+        function hideCallPanel() {
+
+            closePeerConnection();
+
+            activeCallPanel.style.display = "none";
+            videoCallArea.style.display = "none";
+
+            callStatus.textContent = "Connecting Call...";
+
+            activeCallUserId = null;
+            activeCallType = null;
+
+            audioCallButton.disabled = false;
+            videoCallButton.disabled = false;
+        }
+
+
+        // =====================================
+        // GET LOCAL MEDIA
+        // =====================================
+
+        async function getLocalMedia() {
+
+            const isVideo = activeCallType === "Video";
+
+            localStream = await navigator.mediaDevices.getUserMedia({
+
+                audio: true,
+
+                video: isVideo
+                    ? {
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                        facingMode: "user"
+                    }
+                    : false
+
+            });
+
+            localAudio.srcObject = localStream;
+
+            if (isVideo) {
+
+                localVideo.srcObject = localStream;
+
+                videoCallArea.style.display = "flex";
+            }
+
+            return localStream;
+        }
+
+
+        // =====================================
+        // CREATE PEER CONNECTION
+        // =====================================
+
+        function createPeerConnection() {
+
+            peerConnection = new RTCPeerConnection(rtcConfiguration);
+
+            // Send ICE Candidate
+            peerConnection.onicecandidate = async function (event) {
+
+                if (event.candidate && activeCallUserId !== null) {
+
+                    try {
+
+                        await callConnection.invoke(
+                            "SendIceCandidate",
+                            conversationId,
+                            activeCallUserId,
+                            event.candidate
+                        );
+
+                    }
+                    catch (error) {
+
+                        console.error("ICE Send Error:", error);
+
+                    }
+                }
+            };
+
+
+            // Receive Remote Media
+            peerConnection.ontrack = function (event) {
+
+                const remoteStream = event.streams[0];
+
+                if (!remoteStream) {
+                    return;
+                }
+
+                remoteAudio.srcObject = remoteStream;
+
+                remoteAudio.play().catch(error => {
+                    console.error("Remote Audio Error:", error);
+                });
+
+                if (activeCallType === "Video") {
+
+                    remoteVideo.srcObject = remoteStream;
+                    remoteVideo.muted = true;
+
+                    remoteVideo.play().catch(error => {
+                        console.error("Remote Video Error:", error);
+                    });
+                }
+            };
+
+
+            // Connection Status
+            peerConnection.onconnectionstatechange = function () {
+
+                console.log(
+                    "WebRTC Connection State:",
+                    peerConnection.connectionState
+                );
+
+                if (peerConnection.connectionState === "connected") {
+
+                    showCallPanel(activeCallType + " Call Connected");
+
+                }
+
+                if (
+                    peerConnection.connectionState === "failed" ||
+                    peerConnection.connectionState === "disconnected"
+                ) {
+
+                    callStatus.textContent =
+                        "Connection lost. Please try again.";
+                }
+            };
+
+            return peerConnection;
+        }
+
+
+        // =====================================
+        // ADD LOCAL MEDIA TRACKS
+        // =====================================
+
+        function addLocalTracks() {
+
+            localStream.getTracks().forEach(track => {
+
+                peerConnection.addTrack(track, localStream);
+
+            });
+        }
+
+
+        // =====================================
+        // ADD PENDING ICE CANDIDATES
+        // =====================================
+
+        async function addPendingIceCandidates() {
+
+            if (!peerConnection || !peerConnection.remoteDescription) {
+                return;
+            }
+
+            for (const candidate of pendingIceCandidates) {
+
+                await peerConnection.addIceCandidate(
+                    new RTCIceCandidate(candidate)
+                );
+
+            }
+
+            pendingIceCandidates = [];
+        }
+
+
+        // =====================================
+        // AUDIO CALL BUTTON
+        // =====================================
+
+        audioCallButton.addEventListener("click", function () {
+
+            startCall(false);
+
+        });
+
+
+        // =====================================
+        // VIDEO CALL BUTTON
+        // =====================================
+
+        videoCallButton.addEventListener("click", function () {
+
+            startCall(true);
+
+        });
+
+
+        // =====================================
+        // START CALL REQUEST
+        // =====================================
+
+        async function startCall(isVideo) {
+
+            try {
+
+                if (chatUserId <= 0 || chatUserId === currentUserId) {
+
+                    alert("Invalid receiver.");
+                    return;
+                }
+
+                if (callConnection.state !== signalR.HubConnectionState.Connected) {
+
+                    alert("Calling server connected nahi hai.");
+                    return;
+                }
+
+                if (activeCallUserId !== null) {
+
+                    alert("A call is already active.");
+                    return;
+                }
+
+                activeCallUserId = chatUserId;
+                activeCallType = isVideo ? "Video" : "Audio";
+
+                showCallPanel("Calling " + activeCallType + "...");
+
+                audioCallButton.disabled = true;
+                videoCallButton.disabled = true;
+
+                await callConnection.invoke(
+                    "CallUser",
+                    conversationId,
+                    chatUserId,
+                    isVideo
+                );
+
+            }
+            catch (error) {
+
+                console.error("Start Call Error:", error);
+
+                alert("Call request send nahi hui.");
+
+                hideCallPanel();
+            }
+        }
+
+
+        // =====================================
+        // INCOMING CALL
+        // =====================================
+
+        callConnection.on("IncomingCall", async function (call) {
+
+            if (Number(call.conversationId) !== Number(conversationId)) {
+                return;
+            }
+
+            if (activeCallUserId !== null) {
+
+                await callConnection.invoke(
+                    "RejectCall",
+                    call.conversationId,
+                    call.callerId
+                );
+
+                return;
+            }
+
+            const callType = call.isVideo ? "Video" : "Audio";
+
+            const accept = confirm(
+                "Incoming " + callType + " Call!\n\nAccept this call?"
+            );
+
+            try {
+
+                activeCallUserId = Number(call.callerId);
+                activeCallType = callType;
+
+                if (accept) {
+
+                    showCallPanel("Connecting " + callType + " Call...");
+
+                    audioCallButton.disabled = true;
+                    videoCallButton.disabled = true;
+
+                    await callConnection.invoke(
+                        "AcceptCall",
+                        call.conversationId,
+                        call.callerId
+                    );
+
+                }
+                else {
+
+                    await callConnection.invoke(
+                        "RejectCall",
+                        call.conversationId,
+                        call.callerId
+                    );
+
+                    hideCallPanel();
+                }
+
+            }
+            catch (error) {
+
+                console.error("Incoming Call Error:", error);
+
+                alert("Call response send nahi ho paya.");
+
+                hideCallPanel();
+            }
+        });
+
+
+        // =====================================
+        // CALL ACCEPTED - CALLER CREATES OFFER
+        // =====================================
+
+        callConnection.on("CallAccepted", async function (call) {
+
+            if (Number(call.conversationId) !== Number(conversationId)) {
+                return;
+            }
+
+            try {
+
+                activeCallUserId = Number(call.receiverId);
+
+                showCallPanel("Preparing " + activeCallType + " Call...");
+
+                // Get Microphone and Camera if Video
+                await getLocalMedia();
+
+                // Create WebRTC Connection
+                createPeerConnection();
+
+                // Add Microphone and Camera Tracks
+                addLocalTracks();
+
+                // Create Offer
+                const offer = await peerConnection.createOffer();
+
+                await peerConnection.setLocalDescription(offer);
+
+                // Send Offer to Receiver
+                await callConnection.invoke(
+                    "SendOffer",
+                    conversationId,
+                    activeCallUserId,
+                    offer
+                );
+
+                showCallPanel("Calling... Waiting for connection");
+
+            }
+            catch (error) {
+
+                console.error("Create Offer Error:", error);
+
+                alert("Microphone/Camera access ya offer create karne mein problem hai.");
+
+                try {
+
+                    await callConnection.invoke(
+                        "EndCall",
+                        conversationId,
+                        activeCallUserId
+                    );
+
+                }
+                catch (endError) {
+
+                    console.error("End Call Error:", endError);
+
+                }
+
+                hideCallPanel();
+            }
+        });
+
+
+        // =====================================
+        // RECEIVER GETS OFFER AND CREATES ANSWER
+        // =====================================
+
+        callConnection.on("ReceiveOffer", async function (data) {
+
+            if (Number(data.conversationId) !== Number(conversationId)) {
+                return;
+            }
+
+            try {
+
+                activeCallUserId = Number(data.callerId);
+
+                if (!activeCallType) {
+                    throw new Error("Call type is missing.");
+                }
+
+                showCallPanel("Connecting " + activeCallType + " Call...");
+
+                // Get Receiver Microphone and Camera
+                await getLocalMedia();
+
+                // Create WebRTC Connection
+                createPeerConnection();
+
+                // Add Local Tracks
+                addLocalTracks();
+
+                // Set Caller Offer
+                await peerConnection.setRemoteDescription(
+                    new RTCSessionDescription(data.offer)
+                );
+
+                // Add ICE Candidates received early
+                await addPendingIceCandidates();
+
+                // Create Answer
+                const answer = await peerConnection.createAnswer();
+
+                await peerConnection.setLocalDescription(answer);
+
+                // Send Answer to Caller
+                await callConnection.invoke(
+                    "SendAnswer",
+                    conversationId,
+                    activeCallUserId,
+                    answer
+                );
+
+                showCallPanel("Connecting " + activeCallType + " Call...");
+
+            }
+            catch (error) {
+
+                console.error("Receive Offer Error:", error);
+
+                alert("Call connect nahi ho payi.");
+
+                hideCallPanel();
+            }
+        });
+
+
+        // =====================================
+        // CALLER RECEIVES ANSWER
+        // =====================================
+
+        callConnection.on("ReceiveAnswer", async function (data) {
+
+            if (Number(data.conversationId) !== Number(conversationId)) {
+                return;
+            }
+
+            try {
+
+                if (!peerConnection) {
+                    return;
+                }
+
+                await peerConnection.setRemoteDescription(
+                    new RTCSessionDescription(data.answer)
+                );
+
+                await addPendingIceCandidates();
+
+                showCallPanel("Connecting " + activeCallType + " Call...");
+
+            }
+            catch (error) {
+
+                console.error("Receive Answer Error:", error);
+
+                alert("Call answer process mein problem hai.");
+
+                hideCallPanel();
+            }
+        });
+
+
+        // =====================================
+        // RECEIVE ICE CANDIDATE
+        // =====================================
+
+        callConnection.on("ReceiveIceCandidate", async function (data) {
+
+            if (Number(data.conversationId) !== Number(conversationId)) {
+                return;
+            }
+
+            try {
+
+                if (!peerConnection || !peerConnection.remoteDescription) {
+
+                    pendingIceCandidates.push(data.candidate);
+                    return;
+                }
+
+                await peerConnection.addIceCandidate(
+                    new RTCIceCandidate(data.candidate)
+                );
+
+            }
+            catch (error) {
+
+                console.error("Receive ICE Error:", error);
+
+            }
+        });
+
+
+        // =====================================
+        // CALL REJECTED
+        // =====================================
+
+        callConnection.on("CallRejected", function (call) {
+
+            if (Number(call.conversationId) !== Number(conversationId)) {
+                return;
+            }
+
+            alert("Your call was rejected.");
+
+            hideCallPanel();
+        });
+
+
+        // =====================================
+        // END CALL BUTTON
+        // =====================================
+
+        endCallButton.addEventListener("click", async function () {
+
+            const receiverId = activeCallUserId;
+
+            try {
+
+                if (
+                    receiverId !== null &&
+                    callConnection.state === signalR.HubConnectionState.Connected
+                ) {
+
+                    await callConnection.invoke(
+                        "EndCall",
+                        conversationId,
+                        receiverId
+                    );
+                }
+
+            }
+            catch (error) {
+
+                console.error("End Call Error:", error);
+
+            }
+            finally {
+
+                hideCallPanel();
+            }
+        });
+
+
+        // =====================================
+        // CALL ENDED
+        // =====================================
+
+        callConnection.on("CallEnded", function (call) {
+
+            if (Number(call.conversationId) !== Number(conversationId)) {
+                return;
+            }
+
+            alert("Call ended.");
+
+            hideCallPanel();
+        });
+
+
+        // =====================================
+        // START CALL HUB
+        // =====================================
+
+        async function startCallConnection() {
+
+            try {
+
+                await callConnection.start();
+
+                console.log("CallHub Connected");
+
+            }
+            catch (error) {
+
+                console.error("CallHub Connection Error:", error);
+            }
+        }
+
+        startCallConnection();
+
+
+        // =====================================
+        // CALL HUB RECONNECT
+        // =====================================
+
+        callConnection.onreconnected(function () {
+
+            console.log("CallHub Reconnected");
+
+        });
+
+        callConnection.onreconnecting(function () {
+
+            console.log("CallHub Reconnecting...");
+
+        });
+
+        callConnection.onclose(function () {
+
+            console.log("CallHub Disconnected");
+
+            hideCallPanel();
+
+        });
+
+    </script>
+}

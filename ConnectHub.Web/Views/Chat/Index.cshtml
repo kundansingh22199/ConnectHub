@@ -1,0 +1,244 @@
+﻿@model List<ConnectHub.Application.DTOs.ConversationResponse>
+
+@{
+    ViewData["Title"] = "My Chats";
+
+    int currentUserId = int.TryParse(
+        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
+        out int parsedUserId
+    ) ? parsedUserId : 0;
+}
+
+<div class="container mt-4">
+
+    <div class="card shadow border-0 rounded-4">
+
+        <div class="card-header bg-primary text-white p-3 d-flex justify-content-between align-items-center">
+            <h4 class="mb-0">ConnectHub Chats</h4>
+
+            <a asp-controller="Chat"
+               asp-action="Users"
+               class="btn btn-light btn-sm">
+                <i class="bi bi-person-plus"></i>
+                Find People
+            </a>
+        </div>
+
+        <div class="card-body">
+
+            @if (Model == null || !Model.Any())
+            {
+                <div class="text-center py-5">
+                    <h5>No conversations yet</h5>
+
+                    <p class="text-muted">
+                        Your conversations will appear here.
+                    </p>
+
+                    <a asp-controller="Chat"
+                       asp-action="Users"
+                       class="btn btn-primary mt-2">
+                        <i class="bi bi-person-plus"></i>
+                        Find People
+                    </a>
+                </div>
+            }
+            else
+            {
+                @foreach (var chat in Model)
+                {
+                    <a asp-controller="Chat"
+                       asp-action="Conversation"
+                       asp-route-id="@chat.Id"
+                       class="text-decoration-none text-dark">
+
+                        <div class="d-flex align-items-center border rounded-3 p-3 mb-3">
+
+                            @if (!string.IsNullOrEmpty(chat.ProfileImageUrl))
+                            {
+                                <img src="@chat.ProfileImageUrl"
+                                     alt="@chat.DisplayName"
+                                     width="55"
+                                     height="55"
+                                     class="rounded-circle me-3"
+                                     style="object-fit: cover;" />
+                            }
+                            else
+                            {
+                                <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-3"
+                                     style="width: 55px; height: 55px;">
+
+                                    @(string.IsNullOrWhiteSpace(chat.DisplayName)
+                                                            ? "U"
+                                                            : chat.DisplayName.Substring(0, 1).ToUpper())
+
+                    </div>
+                                        }
+
+                            <div class="flex-grow-1">
+
+                                <h6 class="mb-1">
+                                    @chat.DisplayName
+                                </h6>
+
+                                @if (!chat.IsGroup)
+                                {
+                                    <div class="user-status"
+                                         data-user-status="@chat.OtherUserId">
+
+                                        @if (chat.IsOnline)
+                                        {
+                                            <small class="text-success">
+                                                ● Online
+                                            </small>
+                                        }
+                                        else if (chat.LastSeenAt.HasValue)
+                                        {
+                                            <small class="text-secondary">
+                                                ● Last seen:
+                                                @chat.LastSeenAt.Value.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")
+                                            </small>
+                                        }
+                                        else
+                                        {
+                                            <small class="text-secondary">
+                                                ● Offline
+                                            </small>
+                                        }
+
+                                    </div>
+                                }
+
+                                <small class="text-muted">
+                                    @(chat.LastMessage ?? "Start a conversation")
+                                </small>
+
+                            </div>
+
+                            @if (chat.LastMessageAt.HasValue)
+                            {
+                                <small class="text-muted">
+                                    @chat.LastMessageAt.Value.ToLocalTime().ToString("hh:mm tt")
+                                </small>
+                            }
+
+                        </div>
+
+                    </a>
+                }
+            }
+
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+
+    <script>
+
+        // Current logged-in user
+        const currentUserId = @currentUserId;
+
+        // Create SignalR connection
+        const chatConnection = new signalR.HubConnectionBuilder()
+            .withUrl("/chatHub")
+            .withAutomaticReconnect()
+            .build();
+
+
+        // =====================================
+        // RECEIVE MESSAGE ON CHAT LIST
+        // =====================================
+
+        chatConnection.on("ReceiveMessage", async function (message) {
+
+            console.log("Message received on Chat List:", message);
+
+            // Ignore own messages
+            if (Number(message.senderId) === Number(currentUserId)) {
+                return;
+            }
+
+            // Mark incoming message as Delivered
+            try {
+
+                await chatConnection.invoke(
+                    "MarkMessagesAsDelivered",
+                    message.conversationId
+                );
+
+                console.log("Message marked as Delivered");
+
+            }
+            catch (error) {
+
+                console.error(
+                    "Delivery Receipt Error:",
+                    error
+                );
+
+            }
+
+        });
+
+
+        // =====================================
+        // START CONNECTION
+        // =====================================
+
+        async function startChatListConnection() {
+
+            try {
+
+                await chatConnection.start();
+
+                console.log("Chat List SignalR Connected");
+
+            }
+            catch (error) {
+
+                console.error(
+                    "Chat List Connection Error:",
+                    error
+                );
+
+                setTimeout(
+                    startChatListConnection,
+                    5000
+                );
+
+            }
+
+        }
+
+
+        // =====================================
+        // RECONNECTION
+        // =====================================
+
+        chatConnection.onreconnecting(function () {
+
+            console.log("Chat List Reconnecting...");
+
+        });
+
+        chatConnection.onreconnected(function () {
+
+            console.log("Chat List Reconnected");
+
+        });
+
+        chatConnection.onclose(function () {
+
+            console.log("Chat List Disconnected");
+
+        });
+
+
+        // Start SignalR
+        startChatListConnection();
+
+    </script>
+}

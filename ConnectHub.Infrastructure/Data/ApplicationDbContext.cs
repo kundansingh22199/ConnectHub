@@ -1,0 +1,117 @@
+﻿
+using ConnectHub.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace ConnectHub.Infrastructure.Data
+{
+    public class ApplicationDbContext : DbContext
+    {
+        public ApplicationDbContext(
+            DbContextOptions<ApplicationDbContext> options)
+            : base(options)
+        {
+        }
+
+        // Database Tables
+        public DbSet<User> Users { get; set; }
+
+        public DbSet<Conversation> Conversations { get; set; }
+
+        public DbSet<ConversationParticipant> ConversationParticipants { get; set; }
+
+        public DbSet<Message> Messages { get; set; }
+        protected override void OnModelCreating(
+            ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<User>(entity =>
+            {
+                entity.ToTable("Users");
+
+                entity.HasKey(x => x.Id);
+
+                entity.Property(x => x.FullName)
+                    .IsRequired()
+                    .HasMaxLength(100);
+
+                entity.Property(x => x.Email)
+                    .IsRequired()
+                    .HasMaxLength(150);
+
+                entity.HasIndex(x => x.Email)
+                    .IsUnique();
+
+                entity.Property(x => x.PasswordHash)
+                    .IsRequired()
+                    .HasMaxLength(500);
+
+                entity.Property(x => x.ProfileImageUrl)
+                    .HasMaxLength(500);
+            });
+
+            // Conversation Configuration
+            modelBuilder.Entity<Conversation>(entity =>
+            {
+                entity.ToTable("Conversations");
+
+                entity.HasKey(x => x.Id);
+
+                entity.Property(x => x.IsGroup)
+                      .HasDefaultValue(false);
+
+                entity.Property(x => x.CreatedAt)
+                      .IsRequired();
+            });
+
+            // ConversationParticipant Configuration
+            modelBuilder.Entity<ConversationParticipant>(entity =>
+            {
+                entity.ToTable("ConversationParticipants");
+
+                entity.HasKey(x => x.Id);
+
+                entity.HasOne(x => x.Conversation)
+                      .WithMany(x => x.Participants)
+                      .HasForeignKey(x => x.ConversationId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(x => x.User)
+                      .WithMany(x => x.ConversationParticipants)
+                      .HasForeignKey(x => x.UserId)
+                      .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(x => new { x.ConversationId, x.UserId })
+                      .IsUnique();
+            });
+
+            // Message Configuration
+            modelBuilder.Entity<Message>(entity =>
+            {
+                entity.ToTable("Messages");
+
+                entity.HasKey(x => x.Id);
+
+                entity.Property(x => x.Content)
+                      .IsRequired()
+                      .HasMaxLength(5000);
+
+                entity.Property(x => x.SentAt)
+                      .IsRequired();
+
+                entity.HasOne(x => x.Conversation)
+                      .WithMany(x => x.Messages)
+                      .HasForeignKey(x => x.ConversationId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(x => x.Sender)
+                      .WithMany(x => x.SentMessages)
+                      .HasForeignKey(x => x.SenderId)
+                      .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasIndex(x => new { x.ConversationId, x.SentAt });
+            });
+
+        }
+    }
+}

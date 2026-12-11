@@ -1,0 +1,85 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace ConnectHub.Domain.Entities
+{
+    public class User
+    {
+        public int Id { get; set; }
+
+        public string FullName { get; set; } = string.Empty;
+
+        public string Email { get; set; } = string.Empty;
+
+        public string PasswordHash { get; set; } = string.Empty;
+
+        public string? ProfileImageUrl { get; set; }
+
+        public bool IsOnline { get; set; } = false;
+
+        public DateTime? LastSeenAt { get; set; }
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public DateTime? UpdatedAt { get; set; }
+
+        public ICollection<ConversationParticipant> ConversationParticipants { get; set; }
+    = new List<ConversationParticipant>();
+
+        public ICollection<Message> SentMessages { get; set; }
+            = new List<Message>();
+    }
+    public class Conversation
+    {
+        public int Id { get; set; }
+
+        public bool IsGroup { get; set; } = false;
+
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+        public ICollection<ConversationParticipant> Participants { get; set; }
+            = new List<ConversationParticipant>();
+
+        public ICollection<Message> Messages { get; set; }
+            = new List<Message>();
+    }
+    public class ConversationParticipant
+    {
+        public int Id { get; set; }
+
+        public int ConversationId { get; set; }
+
+        public int UserId { get; set; }
+
+        public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
+
+        public Conversation Conversation { get; set; } = null!;
+
+        public User User { get; set; } = null!;
+    }
+    public class Message
+    {
+        public int Id { get; set; }
+
+        public int ConversationId { get; set; }
+
+        public int SenderId { get; set; }
+
+        public string Content { get; set; } = string.Empty;
+
+        public DateTime SentAt { get; set; } = DateTime.UtcNow;
+
+        // Message delivery time
+        public DateTime? DeliveredAt { get; set; }
+
+        // Message read time
+        public DateTime? ReadAt { get; set; }
+
+        public Conversation Conversation { get; set; } = null!;
+
+        public User Sender { get; set; } = null!;
+    }
+}

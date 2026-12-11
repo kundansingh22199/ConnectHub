@@ -1,0 +1,252 @@
+﻿
+using ConnectHub.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
+using System.Security.Claims;
+
+namespace ConnectHub.Web.Hubs
+{
+    [Authorize]
+    public class ChatHub : Hub
+    {
+        private readonly IChatService _chatService;
+
+        public ChatHub(IChatService chatService)
+        {
+            _chatService = chatService;
+        }
+
+        // Automatically join the logged-in user's personal group
+
+        public override async Task OnConnectedAsync()
+        {
+            int userId = GetCurrentUserId();
+
+            // Join personal user group
+            await Groups.AddToGroupAsync(
+                Context.ConnectionId,
+                GetUserGroupName(userId));
+
+            // Get all conversations of logged-in user
+            var conversations =
+                await _chatService.GetConversationsAsync(userId);
+
+            // Mark previously received pending messages as Delivered
+            foreach (var conversation in conversations)
+            {
+                await _chatService.MarkMessagesAsDeliveredAsync(
+                    conversation.Id,
+                    userId);
+
+                // Notify sender about delivery
+                await Clients.Group(GetGroupName(conversation.Id))
+                    .SendAsync("MessagesDelivered", userId);
+            }
+
+            await base.OnConnectedAsync();
+        }
+
+
+        // Join a conversation
+        public async Task JoinConversation(int conversationId)
+        {
+            int userId = GetCurrentUserId();
+
+            if (conversationId <= 0)
+                throw new HubException("Invalid conversation.");
+
+            bool isParticipant =
+                await _chatService.IsParticipantAsync(
+                    conversationId, userId);
+
+            if (!isParticipant)
+                throw new HubException(
+                    "You are not a member of this conversation.");
+
+            await Groups.AddToGroupAsync(
+                Context.ConnectionId,
+                GetGroupName(conversationId));
+        }
+
+        // Leave a conversation
+        public async Task LeaveConversation(int conversationId)
+        {
+            int userId = GetCurrentUserId();
+
+            bool isParticipant =
+                await _chatService.IsParticipantAsync(
+                    conversationId, userId);
+
+            if (!isParticipant)
+                throw new HubException("Access denied.");
+
+            await Groups.RemoveFromGroupAsync(
+                Context.ConnectionId,
+                GetGroupName(conversationId));
+        }
+
+        // Send message to sender and receiver user groups
+        public async Task SendMessage(
+            int conversationId,
+            string content)
+        {
+            int senderId = GetCurrentUserId();
+
+            if (conversationId <= 0)
+                throw new HubException("Invalid conversation.");
+
+            if (string.IsNullOrWhiteSpace(content))
+                throw new HubException("Message cannot be empty.");
+
+            if (content.Length > 5000)
+                throw new HubException("Message is too long.");
+
+            var message = await _chatService.SendMessageAsync(
+                conversationId,
+                senderId,
+                content);
+
+            if (message == null)
+                throw new HubException("Message could not be sent.");
+
+            // Notify sender's all connected devices/pages
+            await Clients.Group(GetUserGroupName(senderId))
+                .SendAsync("ReceiveMessage", message);
+
+            // Find the other participant in one-to-one conversation
+            var conversations =
+                await _chatService.GetConversationsAsync(senderId);
+
+            var conversation = conversations
+                .FirstOrDefault(x => x.Id == conversationId);
+
+            if (conversation == null)
+                return;
+
+            if (conversation.OtherUserId.HasValue)
+            {
+                int receiverId = conversation.OtherUserId.Value;
+
+                // Notify receiver even when they are on Chat List
+                await Clients.Group(GetUserGroupName(receiverId))
+                    .SendAsync("ReceiveMessage", message);
+            }
+            else
+            {
+                // Fallback for group conversations
+                await Clients.Group(GetGroupName(conversationId))
+                    .SendAsync("ReceiveMessage", message);
+            }
+        }
+
+        // Notify other participants that current user is typing
+        public async Task UserTyping(int conversationId)
+        {
+            int userId = GetCurrentUserId();
+
+            if (conversationId <= 0)
+                throw new HubException("Invalid conversation.");
+
+            bool isParticipant =
+                await _chatService.IsParticipantAsync(
+                    conversationId, userId);
+
+            if (!isParticipant)
+                throw new HubException("Access denied.");
+
+            await Clients.GroupExcept(
+                GetGroupName(conversationId),
+                Context.ConnectionId
+            ).SendAsync("UserTyping", userId);
+        }
+
+        // Notify other participants that current user stopped typing
+        public async Task UserStoppedTyping(int conversationId)
+        {
+            int userId = GetCurrentUserId();
+
+            if (conversationId <= 0)
+                throw new HubException("Invalid conversation.");
+
+            bool isParticipant =
+                await _chatService.IsParticipantAsync(
+                    conversationId, userId);
+
+            if (!isParticipant)
+                throw new HubException("Access denied.");
+
+            await Clients.GroupExcept(
+                GetGroupName(conversationId),
+                Context.ConnectionId
+            ).SendAsync("UserStoppedTyping", userId);
+        }
+
+        // Mark messages as Delivered
+        public async Task MarkMessagesAsDelivered(int conversationId)
+        {
+            int receiverId = GetCurrentUserId();
+
+            if (conversationId <= 0)
+                throw new HubException("Invalid conversation.");
+
+            bool isParticipant =
+                await _chatService.IsParticipantAsync(
+                    conversationId, receiverId);
+
+            if (!isParticipant)
+                throw new HubException("Access denied.");
+
+            await _chatService.MarkMessagesAsDeliveredAsync(
+                conversationId, receiverId);
+
+            await Clients.Group(GetGroupName(conversationId))
+                .SendAsync("MessagesDelivered", receiverId);
+        }
+
+        // Mark messages as Seen
+        public async Task MarkMessagesAsRead(int conversationId)
+        {
+            int readerId = GetCurrentUserId();
+
+            if (conversationId <= 0)
+                throw new HubException("Invalid conversation.");
+
+            bool isParticipant =
+                await _chatService.IsParticipantAsync(
+                    conversationId, readerId);
+
+            if (!isParticipant)
+                throw new HubException("Access denied.");
+
+            await _chatService.MarkMessagesAsReadAsync(
+                conversationId, readerId);
+
+            await Clients.Group(GetGroupName(conversationId))
+                .SendAsync("MessagesRead", readerId);
+        }
+
+        // Get logged-in user's ID
+        private int GetCurrentUserId()
+        {
+            string? userId = Context.User?
+                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (!int.TryParse(userId, out int id))
+                throw new HubException("User authentication failed.");
+
+            return id;
+        }
+
+        // Conversation group
+        private static string GetGroupName(int conversationId)
+        {
+            return $"conversation_{conversationId}";
+        }
+
+        // Personal user group
+        private static string GetUserGroupName(int userId)
+        {
+            return $"user_{userId}";
+        }
+    }
+}
