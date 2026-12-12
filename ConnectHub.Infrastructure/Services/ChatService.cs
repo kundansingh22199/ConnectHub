@@ -64,6 +64,26 @@ namespace ConnectHub.Infrastructure.Services
                         .Select(m => (DateTime?)m.SentAt)
                         .FirstOrDefault(),
 
+                    LastMessageSenderId = x.Conversation.Messages
+                        .OrderByDescending(m => m.SentAt)
+                        .Select(m => (int?)m.SenderId)
+                        .FirstOrDefault(),
+
+                    LastMessageDeliveredAt = x.Conversation.Messages
+                        .OrderByDescending(m => m.SentAt)
+                        .Select(m => m.DeliveredAt)
+                        .FirstOrDefault(),
+
+                    LastMessageReadAt = x.Conversation.Messages
+                        .OrderByDescending(m => m.SentAt)
+                        .Select(m => m.ReadAt)
+                        .FirstOrDefault(),
+
+                    LastMessageAttachmentType = x.Conversation.Messages
+                        .OrderByDescending(m => m.SentAt)
+                        .Select(m => m.Attachments.Select(a => a.AttachmentType).FirstOrDefault())
+                        .FirstOrDefault(),
+
                     LastSeenAt = x.Conversation.IsGroup
                         ? null
                         : x.Conversation.Participants
