@@ -1,136 +1,83 @@
-﻿@model List<ConnectHub.Application.DTOs.ConversationResponse>
+@model List<ConnectHub.Application.DTOs.ConversationResponse>
 
 @{
     ViewData["Title"] = "My Chats";
-
     int currentUserId = int.TryParse(
         User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
         out int parsedUserId
     ) ? parsedUserId : 0;
 }
 
-<div class="container mt-4">
+<section class="ch-page-shell ch-chat-list-page">
+    <div class="ch-page-heading">
+        <div>
+            <span class="ch-page-kicker"><i class="bi bi-chat-heart-fill"></i> YOUR MESSAGES</span>
+            <h1>My conversations</h1>
+            <p>Pick up where you left off or start a new conversation.</p>
+        </div>
+        <a asp-controller="Chat" asp-action="Users" class="btn ch-btn-solid">
+            <i class="bi bi-person-plus-fill"></i> Find people
+        </a>
+    </div>
 
-    <div class="card shadow border-0 rounded-4">
-
-        <div class="card-header bg-primary text-white p-3 d-flex justify-content-between align-items-center">
-            <h4 class="mb-0">ConnectHub Chats</h4>
-
-            <a asp-controller="Chat"
-               asp-action="Users"
-               class="btn btn-light btn-sm">
-                <i class="bi bi-person-plus"></i>
-                Find People
-            </a>
+    <div class="ch-list-panel">
+        <div class="ch-panel-heading">
+            <div><h2>Recent chats</h2><span>@(Model?.Count ?? 0) conversations</span></div>
+            <span class="ch-panel-heading-icon"><i class="bi bi-chat-square-dots-fill"></i></span>
         </div>
 
-        <div class="card-body">
-
-            @if (Model == null || !Model.Any())
-            {
-                <div class="text-center py-5">
-                    <h5>No conversations yet</h5>
-
-                    <p class="text-muted">
-                        Your conversations will appear here.
-                    </p>
-
-                    <a asp-controller="Chat"
-                       asp-action="Users"
-                       class="btn btn-primary mt-2">
-                        <i class="bi bi-person-plus"></i>
-                        Find People
-                    </a>
-                </div>
-            }
-            else
-            {
+        @if (Model == null || !Model.Any())
+        {
+            <div class="ch-empty-state">
+                <span class="ch-empty-icon"><i class="bi bi-chat-square-heart"></i></span>
+                <h3>No conversations yet</h3>
+                <p>Your chats will appear here when you connect with someone.</p>
+                <a asp-controller="Chat" asp-action="Users" class="btn ch-btn-solid">
+                    <i class="bi bi-person-plus"></i> Discover people
+                </a>
+            </div>
+        }
+        else
+        {
+            <div class="ch-conversation-list">
                 @foreach (var chat in Model)
                 {
-                    <a asp-controller="Chat"
-                       asp-action="Conversation"
-                       asp-route-id="@chat.Id"
-                       class="text-decoration-none text-dark">
-
-                        <div class="d-flex align-items-center border rounded-3 p-3 mb-3">
-
-                            @if (!string.IsNullOrEmpty(chat.ProfileImageUrl))
+                    <a asp-controller="Chat" asp-action="Conversation" asp-route-id="@chat.Id" class="ch-conversation-item">
+                        @if (!string.IsNullOrWhiteSpace(chat.ProfileImageUrl))
+                        {
+                            <img src="@chat.ProfileImageUrl" alt="@chat.DisplayName" class="ch-avatar-image" />
+                        }
+                        else
+                        {
+                            <span class="ch-avatar-fallback">
+                                @(string.IsNullOrWhiteSpace(chat.DisplayName) ? "U" : chat.DisplayName.Substring(0, 1).ToUpper())
+                            </span>
+                        }
+                        <span class="ch-conversation-copy">
+                            <strong>@chat.DisplayName</strong>
+                            @if (!chat.IsGroup)
                             {
-                                <img src="@chat.ProfileImageUrl"
-                                     alt="@chat.DisplayName"
-                                     width="55"
-                                     height="55"
-                                     class="rounded-circle me-3"
-                                     style="object-fit: cover;" />
+                                <span class="ch-user-presence" data-user-status="@chat.OtherUserId">
+                                    @if (chat.IsOnline) { <span class="ch-online-dot">● Online</span> }
+                                    else if (chat.LastSeenAt.HasValue) { <span>Last seen @chat.LastSeenAt.Value.ToLocalTime().ToString("dd MMM, hh:mm tt")</span> }
+                                    else { <span>Offline</span> }
+                                </span>
                             }
-                            else
-                            {
-                                <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center me-3"
-                                     style="width: 55px; height: 55px;">
-
-                                    @(string.IsNullOrWhiteSpace(chat.DisplayName)
-                                                            ? "U"
-                                                            : chat.DisplayName.Substring(0, 1).ToUpper())
-
-                    </div>
-                                        }
-
-                            <div class="flex-grow-1">
-
-                                <h6 class="mb-1">
-                                    @chat.DisplayName
-                                </h6>
-
-                                @if (!chat.IsGroup)
-                                {
-                                    <div class="user-status"
-                                         data-user-status="@chat.OtherUserId">
-
-                                        @if (chat.IsOnline)
-                                        {
-                                            <small class="text-success">
-                                                ● Online
-                                            </small>
-                                        }
-                                        else if (chat.LastSeenAt.HasValue)
-                                        {
-                                            <small class="text-secondary">
-                                                ● Last seen:
-                                                @chat.LastSeenAt.Value.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")
-                                            </small>
-                                        }
-                                        else
-                                        {
-                                            <small class="text-secondary">
-                                                ● Offline
-                                            </small>
-                                        }
-
-                                    </div>
-                                }
-
-                                <small class="text-muted">
-                                    @(chat.LastMessage ?? "Start a conversation")
-                                </small>
-
-                            </div>
-
+                            <span class="ch-last-message">@(string.IsNullOrWhiteSpace(chat.LastMessage) ? "Start a conversation" : chat.LastMessage)</span>
+                        </span>
+                        <span class="ch-conversation-meta">
                             @if (chat.LastMessageAt.HasValue)
                             {
-                                <small class="text-muted">
-                                    @chat.LastMessageAt.Value.ToLocalTime().ToString("hh:mm tt")
-                                </small>
+                                <small>@chat.LastMessageAt.Value.ToLocalTime().ToString("hh:mm tt")</small>
                             }
-
-                        </div>
-
+                            <i class="bi bi-chevron-right"></i>
+                        </span>
                     </a>
                 }
-            }
-
-        </div>
+            </div>
+        }
     </div>
-</div>
+</section>
 
 @section Scripts {
 
