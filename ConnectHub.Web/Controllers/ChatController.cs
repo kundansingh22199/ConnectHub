@@ -211,16 +211,11 @@ namespace ConnectHub.Web.Controllers
                 throw;
             }
 
-            return Ok(new
-            {
-                messageId = message.Id,
-                attachmentId = attachment.Id,
-                fileName = attachment.OriginalFileName,
-                attachmentType = attachment.AttachmentType,
-                contentType = attachment.ContentType,
-                fileSizeBytes = attachment.FileSizeBytes,
-                url = Url.Action(nameof(DownloadAttachment), new { id = attachment.Id })
-            });
+            TempData["Success"] = "File uploaded successfully.";
+
+            return RedirectToAction(
+                nameof(Conversation),
+                new { id = conversationId });
         }
 
         // Download only when the current user belongs to the attachment's conversation.
