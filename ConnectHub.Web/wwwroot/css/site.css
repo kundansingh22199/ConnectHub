@@ -602,3 +602,21 @@ body {
  .ch-auth-card-pro h2 { font-size:1.55rem; }
  .ch-social-button > small { right:8px; font-size:.52rem; }
 }
+
+
+/* KChat global professional notifications and confirmation dialog */
+.kchat-toast-region{position:fixed;top:22px;right:22px;z-index:200000;display:flex;flex-direction:column;gap:12px;width:min(390px,calc(100vw - 32px));pointer-events:none}
+.kchat-toast{display:flex;align-items:flex-start;gap:13px;padding:16px 15px;background:#fff;border:1px solid #e5eceb;border-left:4px solid #64748b;border-radius:15px;box-shadow:0 16px 45px rgba(15,35,45,.16);pointer-events:auto;animation:kchatToastIn .22s ease-out;transition:opacity .2s ease,transform .2s ease}
+.kchat-toast-success{border-left-color:#15966b}.kchat-toast-danger{border-left-color:#dc5151}.kchat-toast-warning{border-left-color:#d99a24}.kchat-toast-info{border-left-color:#258c9a}
+.kchat-toast-icon{font-size:21px;line-height:1.25;color:#258c9a}.kchat-toast-success .kchat-toast-icon{color:#15966b}.kchat-toast-danger .kchat-toast-icon{color:#dc5151}.kchat-toast-warning .kchat-toast-icon{color:#d99a24}
+.kchat-toast-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}.kchat-toast-copy strong{font-size:14px;font-weight:700;color:#183b3b}.kchat-toast-copy span{font-size:13px;line-height:1.45;color:#607477;overflow-wrap:anywhere}
+.kchat-toast-close{border:0;background:transparent;color:#879696;padding:2px 4px;border-radius:6px}.kchat-toast-close:hover{background:#f1f5f4;color:#263f40}.kchat-toast-leaving{opacity:0;transform:translateX(18px)}
+.kchat-dialog-backdrop{position:fixed;inset:0;z-index:200001;display:grid;place-items:center;padding:20px;background:rgba(12,28,34,.48);backdrop-filter:blur(4px);animation:kchatFadeIn .16s ease-out}
+.kchat-dialog{width:min(420px,100%);padding:25px;background:#fff;border:1px solid #e5eceb;border-radius:20px;box-shadow:0 24px 70px rgba(10,30,38,.25)}
+.kchat-dialog h2{margin:0 0 10px;color:#183b3b;font-size:20px;font-weight:750}.kchat-dialog p{margin:0;color:#607477;font-size:14px;line-height:1.6}
+.kchat-dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
+.kchat-dialog-actions button{border:0;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:700;cursor:pointer}
+.kchat-dialog-cancel{background:#eef3f2;color:#496160}.kchat-dialog-confirm{background:#147d78;color:#fff}.kchat-dialog-confirm.is-danger{background:#c94343}
+@keyframes kchatToastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes kchatFadeIn{from{opacity:0}to{opacity:1}}
+@media(max-width:576px){.kchat-toast-region{top:12px;right:12px;width:calc(100vw - 24px)}.kchat-toast{padding:14px}.kchat-dialog{padding:21px}}
