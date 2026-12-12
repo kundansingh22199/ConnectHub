@@ -170,7 +170,51 @@
                                 </small>
                             }
 
-                            <div>@message.Content</div>
+                            @if (!string.IsNullOrWhiteSpace(message.Content))
+                            {
+                                <div class="mb-2" style="white-space:pre-wrap;">@message.Content</div>
+                            }
+
+                            @if (message.Attachments != null && message.Attachments.Any())
+                            {
+                                foreach (var attachment in message.Attachments)
+                                {
+                                    <div class="mb-2">
+                                        @if (attachment.AttachmentType == "Image")
+                                        {
+                                            <a href="@attachment.Url" target="_blank" rel="noopener">
+                                                <img src="@attachment.Url"
+                                                     alt="@attachment.OriginalFileName"
+                                                     class="img-fluid rounded"
+                                                     style="max-width:250px;max-height:220px;" />
+                                            </a>
+                                        }
+                                        else if (attachment.AttachmentType == "Audio")
+                                        {
+                                            <audio controls preload="metadata" style="max-width:250px;">
+                                                <source src="@attachment.Url" type="@attachment.ContentType" />
+                                                Your browser does not support audio playback.
+                                            </audio>
+                                        }
+                                        else if (attachment.AttachmentType == "Video")
+                                        {
+                                            <video controls preload="metadata"
+                                                   class="img-fluid rounded"
+                                                   style="max-width:280px;max-height:220px;">
+                                                <source src="@attachment.Url" type="@attachment.ContentType" />
+                                                Your browser does not support video playback.
+                                            </video>
+                                        }
+                                        else
+                                        {
+                                            <a href="@attachment.Url" class="btn btn-sm btn-outline-secondary" target="_blank">
+                                                <i class="bi bi-file-earmark"></i>
+                                                @attachment.OriginalFileName
+                                            </a>
+                                        }
+                                    </div>
+                                }
+                            }
 
                             <div class="d-flex justify-content-end align-items-center gap-2 mt-1">
 
@@ -215,6 +259,40 @@
                 }
             }
 
+        </div>
+
+        <!-- Attachment Upload -->
+        <div class="card-footer bg-white border-bottom p-3">
+            <form asp-controller="Chat"
+                  asp-action="UploadAttachment"
+                  method="post"
+                  enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="conversationId" value="@ViewBag.ConversationId" />
+
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-7">
+                        <input type="file"
+                               name="file"
+                               class="form-control"
+                               accept=".jpg,.jpeg,.png,.gif,.webp,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov,.pdf,.doc,.docx,.xls,.xlsx,.txt"
+                               required />
+                    </div>
+                    <div class="col-md-5">
+                        <input type="text"
+                               name="caption"
+                               class="form-control"
+                               maxlength="1000"
+                               placeholder="Add a caption (optional)" />
+                    </div>
+                    <div class="col-12 d-flex justify-content-between align-items-center">
+                        <small class="text-muted">Photos, audio, video and documents · Max 25 MB</small>
+                        <button type="submit" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-paperclip"></i> Upload File
+                        </button>
+                    </div>
+                </div>
+            </form>
         </div>
 
         <!-- Message Input -->
