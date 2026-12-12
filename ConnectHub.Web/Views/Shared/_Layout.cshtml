@@ -90,8 +90,6 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
-    @await RenderSectionAsync("Scripts", required: false)
-
     @if (User.Identity?.IsAuthenticated == true)
     {
         <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
@@ -132,6 +130,27 @@
                 window.chatListConnection.on("ReceiveMessage", async function (message) {
                     console.log("Global Chat Message Received:", message);
                     if (Number(message.senderId) === @User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value) return;
+
+                    let messageToast = document.getElementById("connectHubIncomingMessage");
+                    if (!messageToast) {
+                        messageToast = document.createElement("button");
+                        messageToast.id = "connectHubIncomingMessage";
+                        messageToast.type = "button";
+                        messageToast.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99998;background:#fff;color:#173b3b;border:1px solid #d8e6e3;padding:16px 18px;border-radius:14px;box-shadow:0 8px 30px #0003;text-align:left;max-width:340px;width:calc(100% - 40px);";
+                        document.body.appendChild(messageToast);
+                    }
+                    const senderName = message.senderName || "New message";
+                    const preview = message.content || "You received an attachment.";
+                    messageToast.textContent = senderName + ": " + preview;
+                    messageToast.onclick = function () {
+                        window.location.href = "/Chat/Conversation/" + encodeURIComponent(message.conversationId);
+                    };
+                    clearTimeout(window.connectHubMessageToastTimer);
+                    window.connectHubMessageToastTimer = setTimeout(() => messageToast.remove(), 7000);
+                    if ("Notification" in window && Notification.permission === "granted") {
+                        new Notification("New message from " + senderName, { body: preview });
+                    }
+
                     try {
                         await window.chatListConnection.invoke("MarkMessagesAsDelivered", message.conversationId);
                     } catch (error) {
@@ -155,7 +174,8 @@
 
             window.callConnection.on("IncomingCall", function (call) {
                 const onConversation = currentController === "Chat" && currentAction === "Conversation";
-                if (onConversation) return; // Conversation page handles the call UI itself.
+                const openConversationId = Number('@ViewContext.RouteData.Values["id"]');
+                if (onConversation && openConversationId === Number(call.conversationId)) return; // Current conversation handles its own call UI.
 
                 sessionStorage.setItem("connectHubPendingCall", JSON.stringify(call));
 
@@ -218,5 +238,7 @@
             }
         </script>
     }
+
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
