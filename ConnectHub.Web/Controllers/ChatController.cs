@@ -5,6 +5,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ConnectHub.Infrastructure.Data;
 using ConnectHub.Domain.Entities;
+using ConnectHub.Web.Hubs;
+using Microsoft.AspNetCore.SignalR;
+using ConnectHub.Application.DTOs;
 using System.IO;
 using System.Security.Claims;
 
@@ -16,15 +19,18 @@ namespace ConnectHub.Web.Controllers
         private readonly IChatService _chatService;
         private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _environment;
+        private readonly IHubContext<ChatHub> _chatHub;
 
         public ChatController(
             IChatService chatService,
             ApplicationDbContext context,
-            IWebHostEnvironment environment)
+            IWebHostEnvironment environment,
+            IHubContext<ChatHub> chatHub)
         {
             _chatService = chatService;
             _context = context;
             _environment = environment;
+            _chatHub = chatHub;
         }
 
         // Chat main page
@@ -209,6 +215,52 @@ namespace ConnectHub.Web.Controllers
                 if (System.IO.File.Exists(physicalPath))
                     System.IO.File.Delete(physicalPath);
                 throw;
+            }
+
+            // Build the same message payload used by the text-chat SignalR event.
+            var sender = await _context.Users
+                .AsNoTracking()
+                .FirstAsync(u => u.Id == userId);
+
+            var realtimeMessage = new MessageResponse
+            {
+                Id = message.Id,
+                ConversationId = conversationId,
+                SenderId = userId,
+                SenderName = sender.FullName,
+                SenderImageUrl = sender.ProfileImageUrl,
+                Content = message.Content,
+                SentAt = message.SentAt,
+                Attachments = new List<AttachmentResponse>
+                {
+                    new AttachmentResponse
+                    {
+                        Id = attachment.Id,
+                        OriginalFileName = attachment.OriginalFileName,
+                        ContentType = attachment.ContentType,
+                        AttachmentType = attachment.AttachmentType,
+                        FileSizeBytes = attachment.FileSizeBytes,
+                        Url = Url.Action(
+                            nameof(DownloadAttachment),
+                            "Chat",
+                            new { id = attachment.Id }) ?? string.Empty
+                    }
+                }
+            };
+
+            // Deliver to every participant's personal SignalR group,
+            // including users who are currently viewing another page.
+            var participantIds = await _context.ConversationParticipants
+                .AsNoTracking()
+                .Where(p => p.ConversationId == conversationId)
+                .Select(p => p.UserId)
+                .ToListAsync();
+
+            foreach (int participantId in participantIds)
+            {
+                await _chatHub.Clients
+                    .Group($"user_{participantId}")
+                    .SendAsync("ReceiveMessage", realtimeMessage);
             }
 
             TempData["Success"] = "File uploaded successfully.";
