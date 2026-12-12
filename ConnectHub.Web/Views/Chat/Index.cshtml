@@ -161,6 +161,23 @@ function restorePreview(item,userId) {
 }
 connection.on("ReceiveMessage", async message => {
     if (!message || !message.conversationId) return;
+    if (Number(message.senderId) !== Number(currentUserId)) {
+        let toast = document.getElementById("connectHubChatListNotice");
+        if (!toast) {
+            toast = document.createElement("button");
+            toast.id = "connectHubChatListNotice";
+            toast.type = "button";
+            toast.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99998;background:#fff;color:#173b3b;border:1px solid #d8e6e3;padding:16px 18px;border-radius:14px;box-shadow:0 8px 30px #0003;text-align:left;max-width:340px;width:calc(100% - 40px);";
+            document.body.appendChild(toast);
+        }
+        toast.textContent = (message.senderName || "New message") + ": " + (message.content || "You received an attachment.");
+        toast.onclick = () => { window.location.href = "/Chat/Conversation/" + encodeURIComponent(message.conversationId); };
+        clearTimeout(window.connectHubChatNoticeTimer);
+        window.connectHubChatNoticeTimer = setTimeout(() => toast.remove(), 7000);
+        if ("Notification" in window && Notification.permission === "granted") {
+            new Notification("New message from " + (message.senderName || "someone"), { body: message.content || "You received an attachment." });
+        }
+    }
     updatePreview(message);
     restorePreview(list.querySelector('[data-conversation-id="' + message.conversationId + '"]'), message.senderId);
     if (Number(message.senderId) !== Number(currentUserId)) {
