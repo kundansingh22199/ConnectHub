@@ -2,10 +2,7 @@
 
 @{
     ViewData["Title"] = "My Chats";
-    int currentUserId = int.TryParse(
-        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,
-        out int parsedUserId
-    ) ? parsedUserId : 0;
+    int currentUserId = int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out int parsedUserId) ? parsedUserId : 0;
 }
 
 <section class="ch-page-shell ch-chat-list-page">
@@ -13,46 +10,36 @@
         <div>
             <span class="ch-page-kicker"><i class="bi bi-chat-heart-fill"></i> YOUR MESSAGES</span>
             <h1>My conversations</h1>
-            <p>Pick up where you left off or start a new conversation.</p>
+            <p>New messages and typing activity appear here instantly.</p>
         </div>
-        <a asp-controller="Chat" asp-action="Users" class="btn ch-btn-solid">
-            <i class="bi bi-person-plus-fill"></i> Find people
-        </a>
+        <a asp-controller="Chat" asp-action="Users" class="btn ch-btn-solid"><i class="bi bi-person-plus-fill"></i> Find people</a>
     </div>
-
     <div class="ch-list-panel">
         <div class="ch-panel-heading">
-            <div><h2>Recent chats</h2><span>@(Model?.Count ?? 0) conversations</span></div>
+            <div><h2>Recent chats</h2><span id="conversationCount">@(Model?.Count ?? 0) conversations</span></div>
             <span class="ch-panel-heading-icon"><i class="bi bi-chat-square-dots-fill"></i></span>
         </div>
-
         @if (Model == null || !Model.Any())
         {
-            <div class="ch-empty-state">
+            <div class="ch-empty-state" id="emptyConversationState">
                 <span class="ch-empty-icon"><i class="bi bi-chat-square-heart"></i></span>
-                <h3>No conversations yet</h3>
-                <p>Your chats will appear here when you connect with someone.</p>
-                <a asp-controller="Chat" asp-action="Users" class="btn ch-btn-solid">
-                    <i class="bi bi-person-plus"></i> Discover people
-                </a>
+                <h3>No conversations yet</h3><p>Your chats will appear here when you connect with someone.</p>
+                <a asp-controller="Chat" asp-action="Users" class="btn ch-btn-solid"><i class="bi bi-person-plus"></i> Discover people</a>
             </div>
         }
-        else
-        {
-            <div class="ch-conversation-list">
+        <div class="ch-conversation-list" id="conversationList">
+            @if (Model != null)
+            {
                 @foreach (var chat in Model)
                 {
-                    <a asp-controller="Chat" asp-action="Conversation" asp-route-id="@chat.Id" class="ch-conversation-item">
-                        @if (!string.IsNullOrWhiteSpace(chat.ProfileImageUrl))
-                        {
-                            <img src="@chat.ProfileImageUrl" alt="@chat.DisplayName" class="ch-avatar-image" />
-                        }
-                        else
-                        {
-                            <span class="ch-avatar-fallback">
-                                @(string.IsNullOrWhiteSpace(chat.DisplayName) ? "U" : chat.DisplayName.Substring(0, 1).ToUpper())
-                            </span>
-                        }
+                    var mine = chat.LastMessageSenderId == currentUserId;
+                    var preview = string.IsNullOrWhiteSpace(chat.LastMessage)
+                        ? (chat.LastMessageAttachmentType == "Image" ? "📷 Photo" : chat.LastMessageAttachmentType == "Video" ? "🎥 Video" : chat.LastMessageAttachmentType == "Audio" ? "🎵 Audio" : chat.LastMessageAttachmentType == "Document" ? "📎 Document" : "Start a conversation")
+                        : chat.LastMessage;
+                    <a asp-controller="Chat" asp-action="Conversation" asp-route-id="@chat.Id" class="ch-conversation-item"
+                       data-conversation-id="@chat.Id" data-other-user-id="@chat.OtherUserId" data-last-sender-id="@chat.LastMessageSenderId">
+                        @if (!string.IsNullOrWhiteSpace(chat.ProfileImageUrl)) { <img src="@chat.ProfileImageUrl" alt="@chat.DisplayName" class="ch-avatar-image" /> }
+                        else { <span class="ch-avatar-fallback">@(string.IsNullOrWhiteSpace(chat.DisplayName) ? "U" : chat.DisplayName.Substring(0, 1).ToUpper())</span> }
                         <span class="ch-conversation-copy">
                             <strong>@chat.DisplayName</strong>
                             @if (!chat.IsGroup)
@@ -63,129 +50,139 @@
                                     else { <span>Offline</span> }
                                 </span>
                             }
-                            <span class="ch-last-message">@(string.IsNullOrWhiteSpace(chat.LastMessage) ? "Start a conversation" : chat.LastMessage)</span>
+                            <span class="ch-last-message" data-last-preview>@(mine ? "You: " : "")@preview</span>
                         </span>
                         <span class="ch-conversation-meta">
-                            @if (chat.LastMessageAt.HasValue)
-                            {
-                                <small>@chat.LastMessageAt.Value.ToLocalTime().ToString("hh:mm tt")</small>
-                            }
-                            <i class="bi bi-chevron-right"></i>
+                            <small data-last-time>@(chat.LastMessageAt.HasValue ? chat.LastMessageAt.Value.ToLocalTime().ToString("hh:mm tt") : "")</small>
+                            <small class="ch-list-message-status" data-message-status>
+                                @if (mine)
+                                {
+                                    if (chat.LastMessageReadAt.HasValue) { <span class="ch-tick ch-tick-seen" title="Seen">✓✓</span> }
+                                    else if (chat.LastMessageDeliveredAt.HasValue) { <span class="ch-tick" title="Delivered">✓✓</span> }
+                                    else { <span class="ch-tick" title="Sent">✓</span> }
+                                }
+                            </small>
                         </span>
                     </a>
                 }
-            </div>
-        }
+            }
+        </div>
     </div>
 </section>
 
 @section Scripts {
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+<script>
+const currentUserId = @currentUserId;
+const list = document.getElementById("conversationList");
+const count = document.getElementById("conversationCount");
+const typingTimers = new Map();
+const connection = new signalR.HubConnectionBuilder().withUrl("/chatHub").withAutomaticReconnect().build();
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
-
-    <script>
-
-        // Current logged-in user
-        const currentUserId = @currentUserId;
-
-        // Create SignalR connection
-        const chatConnection = new signalR.HubConnectionBuilder()
-            .withUrl("/chatHub")
-            .withAutomaticReconnect()
-            .build();
-
-
-        // =====================================
-        // RECEIVE MESSAGE ON CHAT LIST
-        // =====================================
-
-        chatConnection.on("ReceiveMessage", async function (message) {
-
-            console.log("Message received on Chat List:", message);
-
-            // Ignore own messages
-            if (Number(message.senderId) === Number(currentUserId)) {
-                return;
-            }
-
-            // Mark incoming message as Delivered
-            try {
-
-                await chatConnection.invoke(
-                    "MarkMessagesAsDelivered",
-                    message.conversationId
-                );
-
-                console.log("Message marked as Delivered");
-
-            }
-            catch (error) {
-
-                console.error(
-                    "Delivery Receipt Error:",
-                    error
-                );
-
-            }
-
-        });
-
-
-        // =====================================
-        // START CONNECTION
-        // =====================================
-
-        async function startChatListConnection() {
-
-            try {
-
-                await chatConnection.start();
-
-                console.log("Chat List SignalR Connected");
-
-            }
-            catch (error) {
-
-                console.error(
-                    "Chat List Connection Error:",
-                    error
-                );
-
-                setTimeout(
-                    startChatListConnection,
-                    5000
-                );
-
-            }
-
-        }
-
-
-        // =====================================
-        // RECONNECTION
-        // =====================================
-
-        chatConnection.onreconnecting(function () {
-
-            console.log("Chat List Reconnecting...");
-
-        });
-
-        chatConnection.onreconnected(function () {
-
-            console.log("Chat List Reconnected");
-
-        });
-
-        chatConnection.onclose(function () {
-
-            console.log("Chat List Disconnected");
-
-        });
-
-
-        // Start SignalR
-        startChatListConnection();
-
-    </script>
+function timeLabel(value) {
+    if (!value) return "";
+    const d = new Date(value), now = new Date();
+    return d.toDateString() === now.toDateString()
+        ? d.toLocaleTimeString("en-IN", {hour:"2-digit",minute:"2-digit",hour12:true})
+        : d.toLocaleDateString("en-IN", {day:"2-digit",month:"short"});
+}
+function messagePreview(message) {
+    const a = Array.isArray(message.attachments) ? message.attachments[0] : null;
+    const attachment = !a ? "" : a.attachmentType === "Image" ? "📷 Photo" : a.attachmentType === "Video" ? "🎥 Video" : a.attachmentType === "Audio" ? "🎵 Audio" : "📎 Document";
+    return message.content && attachment ? attachment + " · " + message.content : message.content || attachment || "New message";
+}
+function setTicks(item, state) {
+    const el = item.querySelector("[data-message-status]");
+    if (!el) return;
+    if (Number(item.dataset.lastSenderId) !== Number(currentUserId)) { el.textContent = ""; return; }
+    el.innerHTML = state === "seen" ? '<span class="ch-tick ch-tick-seen" title="Seen">✓✓</span>' :
+        state === "delivered" ? '<span class="ch-tick" title="Delivered">✓✓</span>' :
+        '<span class="ch-tick" title="Sent">✓</span>';
+}
+function makeItem(message) {
+    const item = document.createElement("a");
+    item.className = "ch-conversation-item";
+    item.dataset.conversationId = message.conversationId;
+    item.href = "/Chat/Conversation/" + encodeURIComponent(message.conversationId);
+    const avatar = document.createElement("span");
+    avatar.className = "ch-avatar-fallback";
+    avatar.textContent = (message.senderName || "U").trim().charAt(0).toUpperCase() || "U";
+    const copy = document.createElement("span"); copy.className = "ch-conversation-copy";
+    const name = document.createElement("strong"); name.textContent = message.senderName || "User";
+    const preview = document.createElement("span"); preview.className = "ch-last-message"; preview.dataset.lastPreview = "";
+    copy.append(name, preview);
+    const meta = document.createElement("span"); meta.className = "ch-conversation-meta";
+    const time = document.createElement("small"); time.dataset.lastTime = "";
+    const ticks = document.createElement("small"); ticks.className = "ch-list-message-status"; ticks.dataset.messageStatus = "";
+    meta.append(time,ticks); item.append(avatar,copy,meta);
+    return item;
+}
+function updatePreview(message) {
+    let item = list.querySelector('[data-conversation-id="' + message.conversationId + '"]');
+    if (!item) {
+        item = makeItem(message);
+        const empty = document.getElementById("emptyConversationState");
+        if (empty) empty.remove();
+    }
+    const mine = Number(message.senderId) === Number(currentUserId);
+    item.dataset.lastSenderId = message.senderId;
+    item.dataset.lastPreview = messagePreview(message);
+    const preview = item.querySelector("[data-last-preview]");
+    preview.textContent = (mine ? "You: " : "") + item.dataset.lastPreview;
+    preview.classList.remove("ch-typing-preview");
+    item.querySelector("[data-last-time]").textContent = timeLabel(message.sentAt);
+    setTicks(item,"sent");
+    list.prepend(item);
+    count.textContent = list.querySelectorAll(".ch-conversation-item").length + " conversations";
+}
+function restorePreview(item,userId) {
+    const p = item && item.querySelector("[data-last-preview]");
+    if (p) {
+        p.textContent = (Number(item.dataset.lastSenderId) === Number(currentUserId) ? "You: " : "") + (item.dataset.lastPreview || "Start a conversation");
+        p.classList.remove("ch-typing-preview");
+    }
+    const timer = typingTimers.get(Number(userId));
+    if (timer) clearTimeout(timer);
+    typingTimers.delete(Number(userId));
+}
+connection.on("ReceiveMessage", async message => {
+    if (!message || !message.conversationId) return;
+    updatePreview(message);
+    restorePreview(list.querySelector('[data-conversation-id="' + message.conversationId + '"]'), message.senderId);
+    if (Number(message.senderId) !== Number(currentUserId)) {
+        try { await connection.invoke("MarkMessagesAsDelivered", message.conversationId); }
+        catch (e) { console.error("Delivery receipt error:",e); }
+    }
+});
+connection.on("UserTyping", userId => {
+    const item = list.querySelector('[data-other-user-id="' + userId + '"]');
+    if (!item) return;
+    const p = item.querySelector("[data-last-preview]");
+    if (!p) return;
+    p.textContent = "typing...";
+    p.classList.add("ch-typing-preview");
+    const old = typingTimers.get(Number(userId)); if (old) clearTimeout(old);
+    typingTimers.set(Number(userId),setTimeout(()=>restorePreview(item,userId),5000));
+});
+connection.on("UserStoppedTyping", userId => {
+    restorePreview(list.querySelector('[data-other-user-id="' + userId + '"]'),userId);
+});
+connection.on("MessagesDelivered",(receiverId,conversationId)=>{
+    if (Number(receiverId) === Number(currentUserId) || !conversationId) return;
+    const item=list.querySelector('[data-conversation-id="' + conversationId + '"]');
+    if(item && Number(item.dataset.lastSenderId)===Number(currentUserId))setTicks(item,"delivered");
+});
+connection.on("MessagesRead",(readerId,conversationId)=>{
+    if (Number(readerId) === Number(currentUserId) || !conversationId) return;
+    const item=list.querySelector('[data-conversation-id="' + conversationId + '"]');
+    if(item && Number(item.dataset.lastSenderId)===Number(currentUserId))setTicks(item,"seen");
+});
+async function startConnection(){
+    try { await connection.start(); console.log("Live chat list connected"); }
+    catch(e){ console.error("Chat list connection failed:",e); setTimeout(startConnection,5000); }
+}
+connection.onreconnecting(()=>console.log("Chat list reconnecting"));
+connection.onreconnected(()=>console.log("Chat list reconnected"));
+startConnection();
+</script>
 }
