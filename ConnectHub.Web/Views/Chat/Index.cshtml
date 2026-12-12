@@ -37,7 +37,7 @@
                         ? (chat.LastMessageAttachmentType == "Image" ? "📷 Photo" : chat.LastMessageAttachmentType == "Video" ? "🎥 Video" : chat.LastMessageAttachmentType == "Audio" ? "🎵 Audio" : chat.LastMessageAttachmentType == "Document" ? "📎 Document" : "Start a conversation")
                         : chat.LastMessage;
                     <a asp-controller="Chat" asp-action="Conversation" asp-route-id="@chat.Id" class="ch-conversation-item"
-                       data-conversation-id="@chat.Id" data-other-user-id="@chat.OtherUserId" data-last-sender-id="@chat.LastMessageSenderId">
+                       data-conversation-id="@chat.Id" data-other-user-id="@chat.OtherUserId" data-last-sender-id="@chat.LastMessageSenderId" data-unread-count="@chat.UnreadCount">
                         @if (!string.IsNullOrWhiteSpace(chat.ProfileImageUrl)) { <img src="@chat.ProfileImageUrl" alt="@chat.DisplayName" class="ch-avatar-image" /> }
                         else { <span class="ch-avatar-fallback">@(string.IsNullOrWhiteSpace(chat.DisplayName) ? "U" : chat.DisplayName.Substring(0, 1).ToUpper())</span> }
                         <span class="ch-conversation-copy">
@@ -54,6 +54,7 @@
                         </span>
                         <span class="ch-conversation-meta">
                             <small data-last-time>@(chat.LastMessageAt.HasValue ? chat.LastMessageAt.Value.ToLocalTime().ToString("hh:mm tt") : "")</small>
+                            <span class="ch-unread-badge" data-unread-badge style="@(chat.UnreadCount > 0 ? "" : "display:none")">@chat.UnreadCount</span>
                             <small class="ch-list-message-status" data-message-status>
                                 @if (mine)
                                 {
@@ -114,9 +115,18 @@ function makeItem(message) {
     copy.append(name, preview);
     const meta = document.createElement("span"); meta.className = "ch-conversation-meta";
     const time = document.createElement("small"); time.dataset.lastTime = "";
+    const unread = document.createElement("span"); unread.className = "ch-unread-badge"; unread.dataset.unreadBadge = ""; unread.style.display = "none";
     const ticks = document.createElement("small"); ticks.className = "ch-list-message-status"; ticks.dataset.messageStatus = "";
-    meta.append(time,ticks); item.append(avatar,copy,meta);
+    meta.append(time,unread,ticks); item.append(avatar,copy,meta);
     return item;
+}
+function setUnreadCount(item, value) {
+    const unread = Math.max(0, Number(value) || 0);
+    item.dataset.unreadCount = unread;
+    const badge = item.querySelector("[data-unread-badge]");
+    if (!badge) return;
+    badge.textContent = unread > 99 ? "99+" : String(unread);
+    badge.style.display = unread > 0 ? "inline-flex" : "none";
 }
 function updatePreview(message) {
     let item = list.querySelector('[data-conversation-id="' + message.conversationId + '"]');
@@ -126,8 +136,12 @@ function updatePreview(message) {
         if (empty) empty.remove();
     }
     const mine = Number(message.senderId) === Number(currentUserId);
+    const mine = Number(message.senderId) === Number(currentUserId);
+    const previousUnread = Number(item.dataset.unreadCount || 0);
     item.dataset.lastSenderId = message.senderId;
     item.dataset.lastPreview = messagePreview(message);
+    // A received message increments unread count. Delivery alone never clears it.
+    if (!mine) setUnreadCount(item, previousUnread + 1);
     const preview = item.querySelector("[data-last-preview]");
     preview.textContent = (mine ? "You: " : "") + item.dataset.lastPreview;
     preview.classList.remove("ch-typing-preview");
@@ -174,9 +188,12 @@ connection.on("MessagesDelivered",(receiverId,conversationId)=>{
     if(item && Number(item.dataset.lastSenderId)===Number(currentUserId))setTicks(item,"delivered");
 });
 connection.on("MessagesRead",(readerId,conversationId)=>{
-    if (Number(readerId) === Number(currentUserId) || !conversationId) return;
+    if (!conversationId) return;
     const item=list.querySelector('[data-conversation-id="' + conversationId + '"]');
-    if(item && Number(item.dataset.lastSenderId)===Number(currentUserId))setTicks(item,"seen");
+    if (!item) return;
+    // Reading the conversation clears its unread badge on every connected device.
+    setUnreadCount(item, 0);
+    if (Number(readerId) !== Number(currentUserId) && Number(item.dataset.lastSenderId) === Number(currentUserId)) setTicks(item,"seen");
 });
 async function startConnection(){
     try { await connection.start(); console.log("Live chat list connected"); }
