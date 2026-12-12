@@ -4,6 +4,39 @@
     var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
 }
 
+@if (User.Identity?.IsAuthenticated != true)
+{
+    <section class="kchat-landing">
+        <div class="kchat-landing-inner">
+            <div class="kchat-landing-copy">
+                <span class="ch-eyebrow"><i class="bi bi-stars"></i> YOUR SPACE TO CONNECT</span>
+                <h1>Stay close to the people <span>who matter.</span></h1>
+                <p>Chat in real time, share photos and files, and connect through audio and video calls — all in one place.</p>
+                <div class="kchat-landing-actions">
+                    <a asp-controller="Account" asp-action="Register" class="btn ch-btn-primary"><i class="bi bi-person-plus-fill"></i> Create free account</a>
+                    <a asp-controller="Account" asp-action="Login" class="btn ch-btn-ghost">Sign in <i class="bi bi-arrow-right"></i></a>
+                </div>
+                <div class="kchat-landing-trust"><i class="bi bi-shield-check"></i> Sign in to access your private conversations.</div>
+            </div>
+            <div class="kchat-landing-visual" aria-hidden="true">
+                <div class="kchat-landing-orbit kchat-landing-orbit-one"></div><div class="kchat-landing-orbit kchat-landing-orbit-two"></div>
+                <div class="kchat-landing-chat-card">
+                    <div class="kchat-landing-chat-head"><span class="kchat-landing-avatar"><i class="bi bi-person-fill"></i></span><span><strong>Your people</strong><small>Always one message away</small></span><i class="bi bi-three-dots"></i></div>
+                    <div class="kchat-bubble kchat-bubble-left">Hey! How are you?</div><div class="kchat-bubble kchat-bubble-right">Doing great! 😊</div><div class="kchat-bubble kchat-bubble-left kchat-bubble-media"><i class="bi bi-image"></i> Photo shared</div>
+                    <div class="kchat-landing-chat-foot"><i class="bi bi-paperclip"></i><span>Write a message...</span><i class="bi bi-send-fill"></i></div>
+                </div>
+                <span class="kchat-landing-float kchat-float-call"><i class="bi bi-camera-video-fill"></i> Video calls</span><span class="kchat-landing-float kchat-float-secure"><i class="bi bi-shield-lock-fill"></i> Private chats</span>
+            </div>
+        </div>
+        <div class="kchat-landing-features">
+            <article><i class="bi bi-chat-dots-fill"></i><strong>Instant messaging</strong><span>Stay in the conversation with real-time chat.</span></article>
+            <article><i class="bi bi-images"></i><strong>Share your moments</strong><span>Send photos, videos, audio and documents.</span></article>
+            <article><i class="bi bi-camera-video-fill"></i><strong>Audio &amp; video calls</strong><span>Connect face to face from your chat.</span></article>
+        </div>
+    </section>
+}
+else
+{
 <div class="ch-home">
     <section class="ch-hero">
         <div class="ch-hero-copy">
@@ -71,3 +104,5 @@
         <span class="ch-secure-pill"><i class="bi bi-check-circle-fill"></i> Authenticated</span>
     </section>
 </div>
+
+}
