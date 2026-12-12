@@ -20,6 +20,7 @@ namespace ConnectHub.Infrastructure.Data
         public DbSet<ConversationParticipant> ConversationParticipants { get; set; }
 
         public DbSet<Message> Messages { get; set; }
+        public DbSet<MessageAttachment> MessageAttachments { get; set; }
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
@@ -110,6 +111,33 @@ namespace ConnectHub.Infrastructure.Data
                       .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasIndex(x => new { x.ConversationId, x.SentAt });
+            });
+
+            // Message attachment configuration
+            modelBuilder.Entity<MessageAttachment>(entity =>
+            {
+                entity.ToTable("MessageAttachments");
+                entity.HasKey(x => x.Id);
+
+                entity.Property(x => x.OriginalFileName)
+                    .IsRequired().HasMaxLength(255);
+                entity.Property(x => x.StoredFileName)
+                    .IsRequired().HasMaxLength(255);
+                entity.Property(x => x.ContentType)
+                    .IsRequired().HasMaxLength(150);
+                entity.Property(x => x.AttachmentType)
+                    .IsRequired().HasMaxLength(30);
+                entity.Property(x => x.StoragePath)
+                    .IsRequired().HasMaxLength(500);
+                entity.Property(x => x.FileSizeBytes).IsRequired();
+                entity.Property(x => x.UploadedAt).IsRequired();
+
+                entity.HasOne(x => x.Message)
+                    .WithMany(x => x.Attachments)
+                    .HasForeignKey(x => x.MessageId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(x => x.MessageId);
             });
 
         }
