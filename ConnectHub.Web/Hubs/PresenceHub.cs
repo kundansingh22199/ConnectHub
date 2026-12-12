@@ -45,6 +45,18 @@ namespace ConnectHub.Web.Hubs
                     (DateTime?)null);
             }
 
+            // Send the current online-user snapshot to every newly connected page.
+            // Without this, a page opened after another user came online can keep
+            // showing the stale server-rendered Offline status until the next event.
+            foreach (var onlineUserId in Connections.Keys)
+            {
+                await Clients.Caller.SendAsync(
+                    "UserStatusChanged",
+                    onlineUserId,
+                    true,
+                    (DateTime?)null);
+            }
+
             await base.OnConnectedAsync();
         }
 
