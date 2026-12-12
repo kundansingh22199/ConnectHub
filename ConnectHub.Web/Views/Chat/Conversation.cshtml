@@ -488,9 +488,73 @@
             // Message Content
             const content = document.createElement("div");
 
-            content.textContent = message.content;
+            content.textContent = message.content || "";
 
-            messageBox.appendChild(content);
+            if (message.content) {
+                messageBox.appendChild(content);
+            }
+
+            // Render any attachments delivered with this real-time message.
+            if (Array.isArray(message.attachments)) {
+                message.attachments.forEach(function (attachment) {
+                    const mediaWrapper = document.createElement("div");
+                    mediaWrapper.className = "mt-2";
+
+                    if (attachment.attachmentType === "Image") {
+                        const imageLink = document.createElement("a");
+                        imageLink.href = attachment.url;
+                        imageLink.target = "_blank";
+                        imageLink.rel = "noopener";
+
+                        const image = document.createElement("img");
+                        image.src = attachment.url;
+                        image.alt = attachment.originalFileName || "Shared image";
+                        image.className = "img-fluid rounded";
+                        image.style.maxWidth = "250px";
+                        image.style.maxHeight = "220px";
+
+                        imageLink.appendChild(image);
+                        mediaWrapper.appendChild(imageLink);
+                    }
+                    else if (attachment.attachmentType === "Audio") {
+                        const audio = document.createElement("audio");
+                        audio.controls = true;
+                        audio.preload = "metadata";
+                        audio.style.maxWidth = "250px";
+
+                        const source = document.createElement("source");
+                        source.src = attachment.url;
+                        source.type = attachment.contentType;
+                        audio.appendChild(source);
+                        mediaWrapper.appendChild(audio);
+                    }
+                    else if (attachment.attachmentType === "Video") {
+                        const video = document.createElement("video");
+                        video.controls = true;
+                        video.preload = "metadata";
+                        video.className = "img-fluid rounded";
+                        video.style.maxWidth = "280px";
+                        video.style.maxHeight = "220px";
+
+                        const source = document.createElement("source");
+                        source.src = attachment.url;
+                        source.type = attachment.contentType;
+                        video.appendChild(source);
+                        mediaWrapper.appendChild(video);
+                    }
+                    else {
+                        const link = document.createElement("a");
+                        link.href = attachment.url;
+                        link.target = "_blank";
+                        link.rel = "noopener";
+                        link.className = "btn btn-sm btn-outline-secondary";
+                        link.textContent = attachment.originalFileName || "Download file";
+                        mediaWrapper.appendChild(link);
+                    }
+
+                    messageBox.appendChild(mediaWrapper);
+                });
+            }
 
 
             // Time and Status Container
