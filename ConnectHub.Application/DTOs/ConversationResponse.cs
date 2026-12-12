@@ -24,6 +24,9 @@ namespace ConnectHub.Application.DTOs
         public DateTime? LastMessageReadAt { get; set; }
         public string? LastMessageAttachmentType { get; set; }
 
+        // Number of incoming messages that the current user has not read yet.
+        public int UnreadCount { get; set; }
+
         public bool IsOnline { get; set; }
 
         public int? OtherUserId { get; set; }
