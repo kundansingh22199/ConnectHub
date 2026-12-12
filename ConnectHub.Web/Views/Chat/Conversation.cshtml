@@ -261,63 +261,67 @@
 
         </div>
 
-        <!-- Attachment Upload -->
-        <div class="card-footer bg-white border-bottom p-3">
-            <form asp-controller="Chat"
+        <!-- WhatsApp-style unified message and attachment composer -->
+        <div class="card-footer bg-white p-3 border-top">
+            <form id="sendMessageForm"
+                  asp-controller="Chat"
                   asp-action="UploadAttachment"
                   method="post"
                   enctype="multipart/form-data">
+
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="conversationId" value="@ViewBag.ConversationId" />
+                <input type="hidden" id="captionInput" name="caption" />
 
-                <div class="row g-2 align-items-center">
-                    <div class="col-md-7">
-                        <input type="file"
-                               name="file"
-                               class="form-control"
-                               accept=".jpg,.jpeg,.png,.gif,.webp,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov,.pdf,.doc,.docx,.xls,.xlsx,.txt"
-                               required />
+                <input type="file"
+                       id="attachmentInput"
+                       name="file"
+                       class="d-none"
+                       accept=".jpg,.jpeg,.png,.gif,.webp,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov,.pdf,.doc,.docx,.xls,.xlsx,.txt" />
+
+                <div id="selectedFilePreview"
+                     class="alert alert-light border d-none align-items-center justify-content-between py-2 mb-2">
+                    <div class="d-flex align-items-center gap-2 text-truncate">
+                        <i class="bi bi-paperclip"></i>
+                        <span id="selectedFileName" class="small text-truncate"></span>
                     </div>
-                    <div class="col-md-5">
-                        <input type="text"
-                               name="caption"
-                               class="form-control"
-                               maxlength="1000"
-                               placeholder="Add a caption (optional)" />
-                    </div>
-                    <div class="col-12 d-flex justify-content-between align-items-center">
-                        <small class="text-muted">Photos, audio, video and documents · Max 25 MB</small>
-                        <button type="submit" class="btn btn-outline-primary btn-sm">
-                            <i class="bi bi-paperclip"></i> Upload File
-                        </button>
-                    </div>
+                    <button type="button"
+                            id="removeAttachmentButton"
+                            class="btn btn-sm btn-link text-danger"
+                            title="Remove attachment"
+                            aria-label="Remove attachment">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
                 </div>
-            </form>
-        </div>
-
-        <!-- Message Input -->
-        <div class="card-footer bg-white p-3">
-
-            <form id="sendMessageForm">
 
                 <div class="input-group">
+                    <button type="button"
+                            id="attachmentButton"
+                            class="btn btn-outline-secondary"
+                            title="Attach photo, video, audio or document"
+                            aria-label="Attach file">
+                        <i class="bi bi-paperclip fs-5"></i>
+                    </button>
 
                     <input type="text"
                            id="messageInput"
                            class="form-control"
-                           placeholder="Type your message..."
+                           placeholder="Type a message..."
                            maxlength="5000"
                            autocomplete="off" />
 
                     <button type="submit"
                             id="sendButton"
                             class="btn btn-primary"
-                            disabled>
-                        Send
+                            disabled
+                            title="Send message or attachment">
+                        <i class="bi bi-send-fill"></i>
                     </button>
-
                 </div>
 
+                <small class="text-muted d-block mt-2">
+                    Photos, audio, video and documents · Max 25 MB
+                </small>
             </form>
 
             <small class="text-muted" id="connectionStatus">
@@ -357,6 +361,30 @@
 
         const sendButton =
             document.getElementById("sendButton");
+
+        const attachmentInput =
+            document.getElementById("attachmentInput");
+
+        const attachmentButton =
+            document.getElementById("attachmentButton");
+
+        const selectedFilePreview =
+            document.getElementById("selectedFilePreview");
+
+        const selectedFileName =
+            document.getElementById("selectedFileName");
+
+        const removeAttachmentButton =
+            document.getElementById("removeAttachmentButton");
+
+        function updateSendButtonState() {
+            const hasText = messageInput.value.trim().length > 0;
+            const hasFile = attachmentInput.files.length > 0;
+            const chatConnected =
+                connection.state === signalR.HubConnectionState.Connected;
+
+            sendButton.disabled = !hasFile && (!hasText || !chatConnected);
+        }
 
         const connectionStatus =
             document.getElementById("connectionStatus");
@@ -743,7 +771,7 @@
 
                 connectionStatus.textContent = "Connected";
 
-                sendButton.disabled = false;
+                updateSendButtonState();
 
                 console.log("ChatHub Connected");
 
@@ -779,7 +807,7 @@
 
                 connectionStatus.textContent = "Connected";
 
-                sendButton.disabled = false;
+                updateSendButtonState();
 
                 console.log("ChatHub Reconnected");
 
@@ -795,7 +823,7 @@
 
         connection.onreconnecting(function () {
 
-            sendButton.disabled = true;
+            updateSendButtonState();
 
             connectionStatus.textContent = "Reconnecting...";
 
@@ -804,7 +832,7 @@
 
         connection.onclose(function () {
 
-            sendButton.disabled = true;
+            updateSendButtonState();
 
             connectionStatus.textContent = "Disconnected";
 
@@ -825,6 +853,8 @@
         // =====================================
 
         messageInput.addEventListener("input", async function () {
+
+            updateSendButtonState();
 
             if (connection.state !== signalR.HubConnectionState.Connected) {
                 return;
@@ -912,12 +942,31 @@
 
         sendMessageForm.addEventListener("submit", async function (e) {
 
+            // When a file is selected, allow the same form and Send button
+            // to post it to UploadAttachment. The server saves it and broadcasts
+            // ReceiveMessage through SignalR to the conversation participants.
+            if (attachmentInput.files.length > 0) {
+                const caption = messageInput.value.trim();
+
+                if (caption.length > 1000) {
+                    e.preventDefault();
+                    alert("Attachment caption cannot exceed 1000 characters.");
+                    return;
+                }
+
+                document.getElementById("captionInput").value = caption;
+                sendButton.disabled = true;
+                sendButton.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>';
+                return;
+            }
+
             e.preventDefault();
 
             const message = messageInput.value.trim();
 
             if (!message ||
                 connection.state !== signalR.HubConnectionState.Connected) {
+                updateSendButtonState();
                 return;
             }
 
@@ -946,6 +995,8 @@
 
                 messageInput.value = "";
 
+                updateSendButtonState();
+
                 messageInput.focus();
 
             }
@@ -958,11 +1009,41 @@
             }
             finally {
 
-                sendButton.disabled =
-                    connection.state !== signalR.HubConnectionState.Connected;
+                updateSendButtonState();
 
             }
 
+        });
+
+        // Open the native file picker from the paperclip icon.
+        attachmentButton.addEventListener("click", function () {
+            attachmentInput.click();
+        });
+
+        // Show the selected attachment and enable the shared Send button.
+        attachmentInput.addEventListener("change", function () {
+            const file = attachmentInput.files[0];
+
+            if (file) {
+                selectedFileName.textContent = file.name;
+                selectedFilePreview.classList.remove("d-none");
+                selectedFilePreview.classList.add("d-flex");
+            } else {
+                selectedFileName.textContent = "";
+                selectedFilePreview.classList.add("d-none");
+                selectedFilePreview.classList.remove("d-flex");
+            }
+
+            updateSendButtonState();
+        });
+
+        // Remove a selected attachment without leaving the conversation.
+        removeAttachmentButton.addEventListener("click", function () {
+            attachmentInput.value = "";
+            selectedFileName.textContent = "";
+            selectedFilePreview.classList.add("d-none");
+            selectedFilePreview.classList.remove("d-flex");
+            updateSendButtonState();
         });
 
 
