@@ -81,5 +81,8 @@ namespace ConnectHub.Domain.Entities
         public Conversation Conversation { get; set; } = null!;
 
         public User Sender { get; set; } = null!;
+
+        public ICollection<MessageAttachment> Attachments { get; set; }
+            = new List<MessageAttachment>();
     }
 }
