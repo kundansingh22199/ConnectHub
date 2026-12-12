@@ -1,38 +1,73 @@
-﻿@{
-    ViewData["Title"] = "Dashboard";
+@{
+    ViewData["Title"] = "Home";
+    var displayName = User.Identity?.Name ?? "there";
+    var email = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
 }
 
-<div class="container mt-5">
-    <div class="card shadow border-0 rounded-4">
-        <div class="card-body p-5">
-
-            <h2 class="mb-3">Welcome to ConnectHub!</h2>
-
-            <p class="text-muted">
-                You have successfully logged in.
-            </p>
-
-            <hr />
-
-            <h5>User Information</h5>
-
-            <div class="mt-3">
-                <strong>Name:</strong>
-                @User.Identity?.Name
+<div class="ch-home">
+    <section class="ch-hero">
+        <div class="ch-hero-copy">
+            <span class="ch-eyebrow"><i class="bi bi-stars"></i> YOUR SPACE TO CONNECT</span>
+            <h1>Good to see you,<br /><span>@displayName</span>.</h1>
+            <p>Bring your conversations closer. Chat, share moments and stay connected with the people who matter.</p>
+            <div class="ch-hero-actions">
+                <a asp-controller="Chat" asp-action="Index" class="btn ch-btn-primary">
+                    <i class="bi bi-chat-dots-fill"></i> Open my chats
+                </a>
+                <a asp-controller="Chat" asp-action="Users" class="btn ch-btn-ghost">
+                    <i class="bi bi-person-plus"></i> Find people
+                </a>
             </div>
-
-            <div class="mt-2">
-                <strong>Email:</strong>
-                @User.FindFirst(
-                System.Security.Claims.ClaimTypes.Email)?.Value
-            </div>
-
-            <div class="mt-4">
-                <span class="badge bg-success">
-                    Account Authenticated
-                </span>
-            </div>
-
         </div>
-    </div>
+        <div class="ch-hero-art" aria-hidden="true">
+            <div class="ch-orbit ch-orbit-one"></div>
+            <div class="ch-orbit ch-orbit-two"></div>
+            <div class="ch-chat-float ch-chat-float-main">
+                <div class="ch-float-avatar"><i class="bi bi-person-fill"></i></div>
+                <div><strong>Hey there!</strong><small>Good to hear from you.</small></div>
+                <i class="bi bi-check2-all ch-float-check"></i>
+            </div>
+            <div class="ch-chat-float ch-chat-float-small"><i class="bi bi-image"></i><span>Photo shared</span></div>
+            <div class="ch-hero-symbol"><i class="bi bi-chat-heart-fill"></i></div>
+        </div>
+    </section>
+
+    <section class="ch-welcome-row">
+        <div>
+            <span class="ch-section-kicker">QUICK ACCESS</span>
+            <h2>Everything starts with a conversation.</h2>
+            <p>Jump back in or discover someone new.</p>
+        </div>
+        <div class="ch-account-chip">
+            <span class="ch-account-icon"><i class="bi bi-person-check-fill"></i></span>
+            <span><small>Signed in as</small><strong>@displayName</strong></span>
+        </div>
+    </section>
+
+    <section class="ch-action-grid">
+        <a asp-controller="Chat" asp-action="Index" class="ch-action-card">
+            <span class="ch-action-icon ch-icon-teal"><i class="bi bi-chat-left-text-fill"></i></span>
+            <span class="ch-action-content"><strong>My conversations</strong><small>Continue your recent chats and messages.</small></span>
+            <span class="ch-action-arrow"><i class="bi bi-arrow-up-right"></i></span>
+        </a>
+        <a asp-controller="Chat" asp-action="Users" class="ch-action-card">
+            <span class="ch-action-icon ch-icon-purple"><i class="bi bi-people-fill"></i></span>
+            <span class="ch-action-content"><strong>Find people</strong><small>Discover people and start a new conversation.</small></span>
+            <span class="ch-action-arrow"><i class="bi bi-arrow-up-right"></i></span>
+        </a>
+        <a asp-controller="Profile" asp-action="Index" class="ch-action-card">
+            <span class="ch-action-icon ch-icon-orange"><i class="bi bi-person-vcard-fill"></i></span>
+            <span class="ch-action-content"><strong>Your profile</strong><small>View and manage your account details.</small></span>
+            <span class="ch-action-arrow"><i class="bi bi-arrow-up-right"></i></span>
+        </a>
+    </section>
+
+    <section class="ch-home-bottom">
+        <div class="ch-bottom-icon"><i class="bi bi-shield-check"></i></div>
+        <div>
+            <strong>Your account is ready</strong>
+            <p>You are securely signed in to ConnectHub.</p>
+        </div>
+        <span class="ch-secure-pill"><i class="bi bi-check-circle-fill"></i> Authenticated</span>
+    </section>
 </div>
