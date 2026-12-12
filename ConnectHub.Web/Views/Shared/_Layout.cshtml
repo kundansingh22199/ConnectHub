@@ -87,9 +87,26 @@
 </div>
     </footer>
 
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <form id="openConversationForm" asp-controller="Chat" asp-action="OpenConversation"
+              method="post" style="display:none;">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="conversationId" />
+        </form>
+    }
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        window.openKChatConversation = function (conversationId) {
+            const form = document.getElementById("openConversationForm");
+            if (!form || !Number.isInteger(Number(conversationId)) || Number(conversationId) <= 0) return;
+            form.querySelector('input[name="conversationId"]').value = Number(conversationId);
+            form.submit();
+        };
+    </script>
     @if (User.Identity?.IsAuthenticated == true)
     {
         <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
@@ -143,7 +160,7 @@
                     const preview = message.content || "You received an attachment.";
                     messageToast.textContent = senderName + ": " + preview;
                     messageToast.onclick = function () {
-                        window.location.href = "/Chat/Conversation/" + encodeURIComponent(message.conversationId);
+                        window.openKChatConversation(message.conversationId);
                     };
                     clearTimeout(window.connectHubMessageToastTimer);
                     window.connectHubMessageToastTimer = setTimeout(() => messageToast.remove(), 7000);
@@ -196,7 +213,7 @@
 
             window.callConnection.on("IncomingCall", function (call) {
                 const onConversation = currentController === "Chat" && currentAction === "Conversation";
-                const openConversationId = Number('@ViewContext.RouteData.Values["id"]');
+                const openConversationId = Number(document.getElementById("currentConversationId")?.value || 0);
                 if (onConversation && openConversationId === Number(call.conversationId)) return;
 
                 sessionStorage.setItem("connectHubPendingCall", JSON.stringify(call));
@@ -216,7 +233,7 @@
                 notice.querySelector("span").textContent = "Someone is calling you on KChat.";
                 notice.querySelector(".ch-call-accept").onclick = function () {
                     sessionStorage.setItem("connectHubAcceptedCall", String(call.conversationId));
-                    window.location.href = "/Chat/Conversation/" + encodeURIComponent(call.conversationId);
+                    window.openKChatConversation(call.conversationId);
                 };
                 notice.querySelector(".ch-call-decline").onclick = async function () {
                     try {
