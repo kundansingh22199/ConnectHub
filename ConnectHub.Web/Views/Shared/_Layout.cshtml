@@ -255,14 +255,14 @@
 
             window.callConnection.on("CallRejected", function (call) {
                 const onConversation = currentController === "Chat" && currentAction === "Conversation";
-                const openConversationId = Number('@ViewContext.RouteData.Values["id"]');
+                const openConversationId = Number(document.getElementById("currentConversationId")?.value || 0);
                 if (onConversation && openConversationId === Number(call.conversationId)) return;
                 window.showConnectHubNotice("Call declined", "The other person declined your call.", "danger");
             });
 
             window.callConnection.on("CallEnded", function (call) {
                 const onConversation = currentController === "Chat" && currentAction === "Conversation";
-                const openConversationId = Number('@ViewContext.RouteData.Values["id"]');
+                const openConversationId = Number(document.getElementById("currentConversationId")?.value || 0);
                 if (onConversation && openConversationId === Number(call.conversationId)) return;
                 sessionStorage.removeItem("connectHubPendingCall");
                 window.showConnectHubNotice("Call ended", "The other person ended the call.", "info");
