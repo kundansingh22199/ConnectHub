@@ -263,6 +263,16 @@ namespace ConnectHub.Web.Controllers
                     .SendAsync("ReceiveMessage", realtimeMessage);
             }
 
+            // AJAX uploads stay on the conversation page; the SignalR event
+            // renders the newly uploaded attachment for sender and receiver.
+            if (string.Equals(
+                Request.Headers["X-Requested-With"].ToString(),
+                "XMLHttpRequest",
+                StringComparison.OrdinalIgnoreCase))
+            {
+                return Ok(new { success = true });
+            }
+
             TempData["Success"] = "File uploaded successfully.";
 
             return RedirectToAction(
