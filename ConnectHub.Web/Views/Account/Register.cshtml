@@ -1,62 +1,50 @@
-﻿@model ConnectHub.Application.DTOs.RegisterRequest
+@model ConnectHub.Application.DTOs.RegisterRequest
 
 @{
     ViewData["Title"] = "Register";
 }
 
-<div class="container mt-5" style="max-width: 500px;">
-    <div class="card shadow p-4">
-        <h3 class="text-center mb-4">Create Account</h3>
-
-        <form asp-action="Register" method="post">
-            @Html.AntiForgeryToken()
-
-            <div asp-validation-summary="ModelOnly"
-                 class="text-danger"></div>
-
-            <div class="mb-3">
-                <label asp-for="FullName"></label>
-                <input asp-for="FullName" class="form-control" />
-                <span asp-validation-for="FullName"
-                      class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Email"></label>
-                <input asp-for="Email" class="form-control" />
-                <span asp-validation-for="Email"
-                      class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Password"></label>
-                <input asp-for="Password" type="password"
-                       class="form-control" />
-                <span asp-validation-for="Password"
-                      class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="ConfirmPassword"></label>
-                <input asp-for="ConfirmPassword" type="password"
-                       class="form-control" />
-                <span asp-validation-for="ConfirmPassword"
-                      class="text-danger"></span>
-            </div>
-
-            <button type="submit"
-                    class="btn btn-primary w-100">
-                Register
-            </button>
-        </form>
-
-        <p class="text-center mt-3">
-            Already have an account?
-            <a asp-action="Login">Login</a>
-        </p>
+<section class="ch-auth-page">
+    <div class="ch-auth-decoration">
+        <span class="ch-auth-brand-icon"><i class="bi bi-chat-heart-fill"></i></span>
+        <span class="ch-auth-kicker">JOIN THE CONVERSATION</span>
+        <h1>Your people.<br />One place.</h1>
+        <p>Create your ConnectHub account and make it easier to keep in touch.</p>
+        <div class="ch-auth-feature"><i class="bi bi-chat-dots"></i> Message and share media</div>
+        <div class="ch-auth-feature"><i class="bi bi-people"></i> Find and connect with people</div>
+        <div class="ch-auth-feature"><i class="bi bi-camera-video"></i> Talk face to face</div>
     </div>
-</div>
+    <div class="ch-auth-card">
+        <span class="ch-page-kicker">GET STARTED</span>
+        <h2>Create your account</h2>
+        <p class="ch-auth-subtitle">A few details and you're ready to connect.</p>
+        <form asp-action="Register" method="post" class="ch-form">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+            <div class="mb-3">
+                <label asp-for="FullName" class="form-label">Full name</label>
+                <div class="ch-input-icon"><i class="bi bi-person"></i><input asp-for="FullName" class="form-control" placeholder="Your full name" autocomplete="name" /></div>
+                <span asp-validation-for="FullName" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label">Email address</label>
+                <div class="ch-input-icon"><i class="bi bi-envelope"></i><input asp-for="Email" class="form-control" placeholder="you@example.com" autocomplete="email" /></div>
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Password" class="form-label">Password</label>
+                <div class="ch-input-icon"><i class="bi bi-lock"></i><input asp-for="Password" type="password" class="form-control" placeholder="Create a password" autocomplete="new-password" /></div>
+                <span asp-validation-for="Password" class="text-danger"></span>
+            </div>
+            <div class="mb-4">
+                <label asp-for="ConfirmPassword" class="form-label">Confirm password</label>
+                <div class="ch-input-icon"><i class="bi bi-shield-lock"></i><input asp-for="ConfirmPassword" type="password" class="form-control" placeholder="Re-enter your password" autocomplete="new-password" /></div>
+                <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+            </div>
+            <button type="submit" class="btn ch-btn-solid w-100">Create account <i class="bi bi-arrow-right"></i></button>
+        </form>
+        <p class="ch-auth-switch">Already have an account? <a asp-action="Login">Sign in</a></p>
+    </div>
+</section>
 
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
