@@ -84,6 +84,11 @@ namespace ConnectHub.Infrastructure.Services
                         .Select(m => m.Attachments.Select(a => a.AttachmentType).FirstOrDefault())
                         .FirstOrDefault(),
 
+                    // Count only incoming messages that have not been read.
+                    // Delivered messages remain unread until the conversation is opened.
+                    UnreadCount = x.Conversation.Messages
+                        .Count(m => m.SenderId != userId && m.ReadAt == null),
+
                     LastSeenAt = x.Conversation.IsGroup
                         ? null
                         : x.Conversation.Participants
