@@ -221,6 +221,9 @@ body {
 .ch-footer-inner i { color: #e27b83; font-size: .7rem; }
 .ch-footer-inner a { color: #667783; text-decoration: none; }
 .ch-footer-inner a:hover { color: var(--ch-primary); }
+.ch-footer-credit { color: #71818a; }
+.ch-footer-credit strong { color: #173b4b; font-weight: 800; }
+.ch-footer-credit i { margin-left: 5px; }
 
 .ch-home { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
 .ch-hero {
