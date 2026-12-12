@@ -1739,7 +1739,9 @@
                 return;
             }
 
-            alert("Your call was rejected.");
+            if (window.showConnectHubNotice) {
+                window.showConnectHubNotice("Call declined", "The other person declined your call.", "danger");
+            }
 
             hideCallPanel();
         });
@@ -1790,7 +1792,9 @@
                 return;
             }
 
-            alert("Call ended.");
+            if (window.showConnectHubNotice) {
+                window.showConnectHubNotice("Call ended", "The other person ended the call.", "info");
+            }
 
             hideCallPanel();
         });
