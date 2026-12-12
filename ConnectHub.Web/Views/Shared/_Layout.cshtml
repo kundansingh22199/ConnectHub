@@ -41,12 +41,7 @@
                                 <i class="bi bi-people"></i> People
                             </a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link" asp-controller="Home" asp-action="Privacy">
-                                <i class="bi bi-shield-lock"></i> Privacy
-                            </a>
-                        </li>
-                    </ul>
+</ul>
 
                     <ul class="navbar-nav ch-nav-account align-items-lg-center">
                         @if (User.Identity != null && User.Identity.IsAuthenticated)
@@ -89,8 +84,7 @@
         <div class="container-fluid ch-footer-inner">
             <span>© @DateTime.Now.Year ConnectHub</span>
             <span>Made to bring people closer <i class="bi bi-heart-fill"></i></span>
-            <a asp-controller="Home" asp-action="Privacy">Privacy &amp; security</a>
-        </div>
+</div>
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
