@@ -1,126 +1,65 @@
-﻿@model List<ConnectHub.Application.DTOs.UserResponse>
+@model List<ConnectHub.Application.DTOs.UserResponse>
 
 @{
-    ViewData["Title"] = "Find Users";
+    ViewData["Title"] = "Find People";
 }
 
-<div class="container mt-4">
-
-    <div class="d-flex justify-content-between align-items-center mb-4">
-
-        <h3 class="mb-0">Find People</h3>
-
-        <a asp-controller="Chat"
-           asp-action="Index"
-           class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i>
-            Back to Chats
+<section class="ch-page-shell ch-people-page">
+    <div class="ch-page-heading">
+        <div>
+            <span class="ch-page-kicker"><i class="bi bi-people-fill"></i> CONNECT WITH PEOPLE</span>
+            <h1>Find your people</h1>
+            <p>Discover people on ConnectHub and start a conversation.</p>
+        </div>
+        <a asp-controller="Chat" asp-action="Index" class="btn ch-btn-outline">
+            <i class="bi bi-arrow-left"></i> Back to chats
         </a>
-
     </div>
 
     @if (Model == null || !Model.Any())
     {
-        <div class="alert alert-info text-center">
-            No other users found.
+        <div class="ch-list-panel ch-empty-state">
+            <span class="ch-empty-icon"><i class="bi bi-person-x"></i></span>
+            <h3>No other members yet</h3>
+            <p>When people join ConnectHub, they will appear here.</p>
         </div>
     }
     else
     {
-        <div class="row g-3">
-
+        <div class="ch-people-grid">
             @foreach (var user in Model)
             {
-                <div class="col-md-6 col-lg-4">
-
-                    <div class="card shadow-sm border-0 rounded-4 h-100">
-
-                        <div class="card-body d-flex align-items-center">
-
-                            @if (!string.IsNullOrEmpty(user.ProfileImageUrl))
-                            {
-                                <img src="@user.ProfileImageUrl"
-                                     alt="@user.FullName"
-                                     class="rounded-circle me-3"
-                                     style="width:65px;height:65px;object-fit:cover;" />
-                            }
-                            else
-                            {
-                                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center me-3 fw-bold"
-                                     style="width:65px;height:65px;font-size:22px;">
-
-                                    @(string.IsNullOrWhiteSpace(user.FullName)
-                                                            ? "?"
-                                                            : user.FullName.Substring(0, 1).ToUpper())
-
+                <article class="ch-person-card">
+                    <div class="ch-person-top">
+                        @if (!string.IsNullOrWhiteSpace(user.ProfileImageUrl))
+                        {
+                            <img src="@user.ProfileImageUrl" alt="@user.FullName" class="ch-person-avatar" />
+                        }
+                        else
+                        {
+                            <span class="ch-person-avatar ch-person-avatar-fallback">
+                                @(string.IsNullOrWhiteSpace(user.FullName) ? "?" : user.FullName.Substring(0, 1).ToUpper())
+                            </span>
+                        }
+                        <span class="ch-person-status" data-user-status="@user.Id">
+                            @if (user.IsOnline) { <span class="ch-online-dot">● Online</span> }
+                            else if (user.LastSeenAt.HasValue) { <span>Last seen @user.LastSeenAt.Value.ToLocalTime().ToString("dd MMM, hh:mm tt")</span> }
+                            else { <span>Offline</span> }
+                        </span>
                     </div>
-                                        }
-
-                            <div class="flex-grow-1">
-
-                                <h6 class="mb-1">
-                                    @user.FullName
-                                </h6>
-
-                                <small class="text-muted d-block">
-                                    @user.Email
-                                </small>
-
-                                <div class="user-status"
-                                     data-user-status="@user.Id">
-
-                                    @if (user.IsOnline)
-                                    {
-                                        <small class="text-success">
-                                            ● Online
-                                        </small>
-                                    }
-                                    else if (user.LastSeenAt.HasValue)
-                                    {
-                                        <small class="text-secondary">
-                                            ● Last seen: @user.LastSeenAt.Value.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")
-                                        </small>
-                                    }
-                                    else
-                                    {
-                                        <small class="text-secondary">
-                                            ● Offline
-                                        </small>
-                                    }
-
-                                </div>
-
-
-                            </div>
-
-                        </div>
-
-                        <div class="card-footer bg-white border-0 p-3">
-
-                            <form asp-controller="Chat"
-                                  asp-action="StartConversation"
-                                  method="post">
-
-                                <input type="hidden"
-                                       name="userId"
-                                       value="@user.Id" />
-
-                                <button type="submit"
-                                        class="btn btn-primary w-100">
-                                    <i class="bi bi-chat-dots"></i>
-                                    Start Chat
-                                </button>
-
-                            </form>
-
-                        </div>
-
+                    <div class="ch-person-info">
+                        <h2>@user.FullName</h2>
+                        <p>@user.Email</p>
                     </div>
-
-                </div>
+                    <form asp-controller="Chat" asp-action="StartConversation" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="userId" value="@user.Id" />
+                        <button type="submit" class="btn ch-btn-solid w-100">
+                            <i class="bi bi-chat-dots-fill"></i> Start conversation
+                        </button>
+                    </form>
+                </article>
             }
-
         </div>
     }
-
-</div>
+</section>
