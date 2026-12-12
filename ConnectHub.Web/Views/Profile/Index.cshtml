@@ -1,141 +1,80 @@
-﻿@model ConnectHub.Application.DTOs.ProfileResponse
+@model ConnectHub.Application.DTOs.ProfileResponse
 
 @{
     ViewData["Title"] = "My Profile";
+    var initial = string.IsNullOrWhiteSpace(Model.FullName) ? "U" : Model.FullName.Substring(0, 1).ToUpper();
 }
 
-<div class="container mt-5" style="max-width: 650px;">
-
-    <div class="card shadow border-0 rounded-4">
-
-        <div class="card-header bg-primary text-white p-3">
-            <h4 class="mb-0">My Profile</h4>
+<section class="ch-page-shell ch-profile-page">
+    <div class="ch-page-heading">
+        <div>
+            <span class="ch-page-kicker"><i class="bi bi-person-badge-fill"></i> ACCOUNT SETTINGS</span>
+            <h1>Your profile</h1>
+            <p>Manage your personal details and profile photo.</p>
         </div>
+        <a asp-controller="Chat" asp-action="Index" class="btn ch-btn-outline">
+            <i class="bi bi-arrow-left"></i> Back to chats
+        </a>
+    </div>
 
-        <div class="card-body p-4">
+    @if (TempData["Success"] != null) { <div class="alert alert-success ch-alert">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger ch-alert">@TempData["Error"]</div> }
+    @if (ViewBag.Error != null) { <div class="alert alert-danger ch-alert">@ViewBag.Error</div> }
 
-            @if (TempData["Success"] != null)
-            {
-                <div class="alert alert-success">
-                    @TempData["Success"]
-                </div>
-            }
-
-            @if (TempData["Error"] != null)
-            {
-                <div class="alert alert-danger">
-                    @TempData["Error"]
-                </div>
-            }
-
-            @if (ViewBag.Error != null)
-            {
-                <div class="alert alert-danger">
-                    @ViewBag.Error
-                </div>
-            }
-
-            <!-- Profile Photo Section -->
-            <div class="mb-4 text-center">
-
-                @if (!string.IsNullOrEmpty(Model.ProfileImageUrl))
+    <div class="ch-profile-layout">
+        <aside class="ch-profile-summary">
+            <div class="ch-profile-cover"><span><i class="bi bi-stars"></i> CONNECTHUB MEMBER</span></div>
+            <div class="ch-profile-avatar-wrap">
+                @if (!string.IsNullOrWhiteSpace(Model.ProfileImageUrl))
                 {
-                    <img src="@Model.ProfileImageUrl"
-                         alt="Profile Photo"
-                         class="rounded-circle border shadow-sm"
-                         width="120"
-                         height="120"
-                         style="object-fit:cover;" />
+                    <img src="@Model.ProfileImageUrl" alt="Profile photo" class="ch-profile-avatar" />
                 }
                 else
                 {
-                    <div class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center"
-                         style="width:120px;height:120px;font-size:40px;">
-
-                        @(string.IsNullOrWhiteSpace(Model.FullName)
-                                            ? "U"
-                                            : Model.FullName.Substring(0, 1).ToUpper())
-
-                </div>
-                                }
-
-                <!-- Upload Photo Form -->
-                <form asp-controller="Profile"
-                      asp-action="UploadPhoto"
-                      method="post"
-                      enctype="multipart/form-data"
-                      class="mt-3">
-
-                    @Html.AntiForgeryToken()
-
-                    <input type="file"
-                           name="photo"
-                           class="form-control mb-2"
-                           accept=".jpg,.jpeg,.png,.webp"
-                           required />
-
-                    <button type="submit"
-                            class="btn btn-outline-primary btn-sm">
-                        Upload Profile Photo
-                    </button>
-
-                    <small class="text-muted d-block mt-2">
-                        JPG, JPEG, PNG, WEBP | Maximum 2 MB
-                    </small>
-
-                </form>
-
+                    <span class="ch-profile-avatar ch-profile-avatar-fallback">@initial</span>
+                }
             </div>
+            <h2>@Model.FullName</h2>
+            <p>@Model.Email</p>
+            <span class="ch-member-pill"><i class="bi bi-patch-check-fill"></i> ConnectHub account</span>
 
-            <hr />
-
-            <!-- Update Profile Form -->
-            <form asp-controller="Profile"
-                  asp-action="Update"
-                  method="post">
-
+            <form asp-controller="Profile" asp-action="UploadPhoto" method="post" enctype="multipart/form-data" class="ch-photo-form">
                 @Html.AntiForgeryToken()
+                <label for="profilePhoto" class="form-label">Update profile photo</label>
+                <input id="profilePhoto" type="file" name="photo" class="form-control" accept=".jpg,.jpeg,.png,.webp" required />
+                <button type="submit" class="btn ch-btn-outline w-100"><i class="bi bi-camera"></i> Upload photo</button>
+                <small>JPG, JPEG, PNG or WEBP · Max 2 MB</small>
+            </form>
+        </aside>
 
-                <div asp-validation-summary="ModelOnly"
-                     class="text-danger"></div>
-
+        <div class="ch-profile-form-panel">
+            <div class="ch-panel-heading">
+                <div><h2>Personal information</h2><span>Keep your account details up to date.</span></div>
+                <span class="ch-panel-heading-icon"><i class="bi bi-person-lines-fill"></i></span>
+            </div>
+            <form asp-controller="Profile" asp-action="Update" method="post" class="ch-form">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
                 <div class="mb-3">
                     <label class="form-label">User ID</label>
-
-                    <input value="@Model.Id"
-                           class="form-control"
-                           readonly />
+                    <input value="@Model.Id" class="form-control" readonly />
+                    <small class="form-text">Your account's unique identifier.</small>
                 </div>
-
                 <div class="mb-3">
-                    <label class="form-label">Full Name</label>
-
-                    <input name="FullName"
-                           value="@Model.FullName"
-                           class="form-control" />
-
-                    <span class="text-danger"
-                          asp-validation-for="FullName"></span>
+                    <label for="FullName" class="form-label">Full name</label>
+                    <input id="FullName" name="FullName" value="@Model.FullName" class="form-control" autocomplete="name" />
+                    <span class="text-danger" asp-validation-for="FullName"></span>
                 </div>
-
-                <div class="mb-3">
-                    <label class="form-label">Email Address</label>
-
-                    <input value="@Model.Email"
-                           class="form-control"
-                           readonly />
+                <div class="mb-4">
+                    <label class="form-label">Email address</label>
+                    <input value="@Model.Email" class="form-control" readonly />
+                    <small class="form-text">Email address is read-only.</small>
                 </div>
-
-                <button type="submit"
-                        class="btn btn-primary w-100">
-                    Update Profile
-                </button>
-
+                <button type="submit" class="btn ch-btn-solid"><i class="bi bi-check2-circle"></i> Save changes</button>
             </form>
-
         </div>
     </div>
-</div>
+</section>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
