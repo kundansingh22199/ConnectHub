@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - ConnectHub</title>
+    <title>@ViewData["Title"] - KundanConnect</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/ConnectHub.Web.styles.css" asp-append-version="true" />
@@ -15,7 +15,7 @@
             <div class="container-fluid ch-navbar-inner">
                 <a class="navbar-brand ch-brand" asp-controller="Home" asp-action="Index">
                     <span class="ch-brand-mark"><i class="bi bi-chat-heart-fill"></i></span>
-                    <span>Connect<span>Hub</span><small>Stay close. Stay connected.</small></span>
+                    <span>Kundan<span>Connect</span><small>Stay close. Stay connected.</small></span>
                 </a>
 
                 <button class="navbar-toggler ch-navbar-toggler" type="button"
@@ -82,8 +82,8 @@
 
     <footer class="ch-footer">
         <div class="container-fluid ch-footer-inner">
-            <span>© @DateTime.Now.Year ConnectHub</span>
-            <span>Made to bring people closer <i class="bi bi-heart-fill"></i></span>
+            <span>© @DateTime.Now.Year KundanConnect. All rights reserved.</span>
+            <span class="ch-footer-credit">Created &amp; Developed by <strong>Kundan Rajput</strong> <i class="bi bi-heart-fill"></i></span>
 </div>
     </footer>
 
@@ -213,7 +213,7 @@
                     (call.isVideo ? "bi-camera-video-fill" : "bi-telephone-inbound-fill") +
                     '"></i></div><div class="ch-call-notice-copy"><strong></strong><span></span></div><div class="ch-call-notice-actions"><button type="button" class="ch-call-accept">Accept</button><button type="button" class="ch-call-decline">Decline</button></div><button type="button" class="ch-call-notice-close" aria-label="Close"><i class="bi bi-x-lg"></i></button>';
                 notice.querySelector("strong").textContent = "Incoming " + callType + " call";
-                notice.querySelector("span").textContent = "Someone is calling you on ConnectHub.";
+                notice.querySelector("span").textContent = "Someone is calling you on KundanConnect.";
                 notice.querySelector(".ch-call-accept").onclick = function () {
                     sessionStorage.setItem("connectHubAcceptedCall", String(call.conversationId));
                     window.location.href = "/Chat/Conversation/" + encodeURIComponent(call.conversationId);
@@ -232,7 +232,7 @@
                 notice.querySelector(".ch-call-notice-close").onclick = () => notice.remove();
                 document.body.appendChild(notice);
                 if ("Notification" in window && Notification.permission === "granted") {
-                    new Notification("Incoming " + callType + " call", { body: "Open ConnectHub to answer." });
+                    new Notification("Incoming " + callType + " call", { body: "Open KundanConnect to answer." });
                 }
             });
 
