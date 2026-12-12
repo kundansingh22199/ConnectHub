@@ -189,6 +189,114 @@
                 .withAutomaticReconnect()
                 .build();
 
+
+            // Site-wide professional feedback and confirmation UI.
+            window.showKChatToast = function (title, message, type = "info", duration = 6000) {
+                const hostId = "kchat-toast-region";
+                let host = document.getElementById(hostId);
+                if (!host) {
+                    host = document.createElement("div");
+                    host.id = hostId;
+                    host.className = "kchat-toast-region";
+                    host.setAttribute("aria-live", "polite");
+                    host.setAttribute("aria-atomic", "false");
+                    document.body.appendChild(host);
+                }
+                const toast = document.createElement("section");
+                toast.className = "kchat-toast kchat-toast-" + (["success","danger","warning","info"].includes(type) ? type : "info");
+                toast.setAttribute("role", type === "danger" ? "alert" : "status");
+                const icon = type === "success" ? "bi-check-circle-fill" :
+                    type === "danger" ? "bi-exclamation-triangle-fill" :
+                    type === "warning" ? "bi-exclamation-circle-fill" : "bi-info-circle-fill";
+                const iconEl = document.createElement("i");
+                iconEl.className = "bi " + icon + " kchat-toast-icon";
+                const copy = document.createElement("div");
+                copy.className = "kchat-toast-copy";
+                const heading = document.createElement("strong");
+                heading.textContent = title || "KChat";
+                const detail = document.createElement("span");
+                detail.textContent = message || "";
+                copy.append(heading, detail);
+                const close = document.createElement("button");
+                close.type = "button";
+                close.className = "kchat-toast-close";
+                close.setAttribute("aria-label", "Close notification");
+                close.innerHTML = '<i class="bi bi-x-lg"></i>';
+                close.addEventListener("click", () => toast.remove());
+                toast.append(iconEl, copy, close);
+                host.appendChild(toast);
+                window.setTimeout(() => {
+                    toast.classList.add("kchat-toast-leaving");
+                    window.setTimeout(() => toast.remove(), 220);
+                }, duration);
+                return toast;
+            };
+
+            window.showKChatConfirm = function ({ title = "Please confirm", message = "Are you sure?", confirmText = "Continue", cancelText = "Cancel", tone = "primary" } = {}) {
+                return new Promise(resolve => {
+                    const overlay = document.createElement("div");
+                    overlay.className = "kchat-dialog-backdrop";
+                    overlay.setAttribute("role", "presentation");
+                    const dialog = document.createElement("section");
+                    dialog.className = "kchat-dialog";
+                    dialog.setAttribute("role", "alertdialog");
+                    dialog.setAttribute("aria-modal", "true");
+                    dialog.setAttribute("aria-labelledby", "kchat-dialog-title");
+                    const heading = document.createElement("h2");
+                    heading.id = "kchat-dialog-title";
+                    heading.textContent = title;
+                    const body = document.createElement("p");
+                    body.textContent = message;
+                    const actions = document.createElement("div");
+                    actions.className = "kchat-dialog-actions";
+                    const cancel = document.createElement("button");
+                    cancel.type = "button";
+                    cancel.className = "kchat-dialog-cancel";
+                    cancel.textContent = cancelText;
+                    const confirm = document.createElement("button");
+                    confirm.type = "button";
+                    confirm.className = "kchat-dialog-confirm " + (tone === "danger" ? "is-danger" : "");
+                    confirm.textContent = confirmText;
+                    actions.append(cancel, confirm);
+                    dialog.append(heading, body, actions);
+                    overlay.appendChild(dialog);
+                    document.body.appendChild(overlay);
+                    const finish = value => {
+                        overlay.remove();
+                        resolve(value);
+                    };
+                    cancel.addEventListener("click", () => finish(false));
+                    confirm.addEventListener("click", () => finish(true));
+                    overlay.addEventListener("click", event => {
+                        if (event.target === overlay) finish(false);
+                    });
+                    const onKey = event => {
+                        if (event.key === "Escape") finish(false);
+                    };
+                    overlay.addEventListener("keydown", onKey);
+                    confirm.focus();
+                });
+            };
+
+            window.getKChatCallErrorMessage = function (error, stage = "call") {
+                if (error && (error.name === "NotAllowedError" || error.name === "PermissionDeniedError")) {
+                    return "Microphone/camera permission was blocked. Allow access in your browser settings, then try again.";
+                }
+                if (error && error.name === "NotFoundError") {
+                    return "No microphone or camera was found. Connect a device and try again.";
+                }
+                if (error && error.name === "NotReadableError") {
+                    return "Your microphone or camera is already in use by another application.";
+                }
+                if (error && error.name === "OverconstrainedError") {
+                    return "The selected camera or microphone is unavailable. Check your device settings.";
+                }
+                if (stage === "offer") return "We couldn't start the call. Check device permissions and your internet connection, then try again.";
+                if (stage === "answer") return "The call could not be connected. Please check your devices and internet connection.";
+                if (stage === "signal") return "The calling service is temporarily unavailable. Please try again.";
+                return "Something went wrong with the call. Please try again.";
+            };
+
             // Shared, styled call notifications used on every authenticated page.
             window.showConnectHubNotice = function (title, message, type) {
                 const old = document.getElementById("connectHubCallNotice");
