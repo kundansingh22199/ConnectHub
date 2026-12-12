@@ -34,13 +34,14 @@ namespace ConnectHub.Web.Hubs
             // Mark previously received pending messages as Delivered
             foreach (var conversation in conversations)
             {
-                await _chatService.MarkMessagesAsDeliveredAsync(
-                    conversation.Id,
-                    userId);
+                // Keep this connection in all conversation groups so the chat list
+                // receives typing, delivered and seen events without opening a chat.
+                await Groups.AddToGroupAsync(Context.ConnectionId, GetGroupName(conversation.Id));
 
-                // Notify sender about delivery
+                await _chatService.MarkMessagesAsDeliveredAsync(conversation.Id, userId);
+
                 await Clients.Group(GetGroupName(conversation.Id))
-                    .SendAsync("MessagesDelivered", userId);
+                    .SendAsync("MessagesDelivered", userId, conversation.Id);
             }
 
             await base.OnConnectedAsync();
@@ -200,7 +201,7 @@ namespace ConnectHub.Web.Hubs
                 conversationId, receiverId);
 
             await Clients.Group(GetGroupName(conversationId))
-                .SendAsync("MessagesDelivered", receiverId);
+                .SendAsync("MessagesDelivered", receiverId, conversationId);
         }
 
         // Mark messages as Seen
@@ -222,7 +223,7 @@ namespace ConnectHub.Web.Hubs
                 conversationId, readerId);
 
             await Clients.Group(GetGroupName(conversationId))
-                .SendAsync("MessagesRead", readerId);
+                .SendAsync("MessagesRead", readerId, conversationId);
         }
 
         // Get logged-in user's ID
