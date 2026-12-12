@@ -1,24 +1,55 @@
 @model ConnectHub.Application.DTOs.RegisterRequest
 
 @{
-    ViewData["Title"] = "Register";
+    ViewData["Title"] = "Create account";
 }
 
-<section class="ch-auth-page">
-    <div class="ch-auth-decoration">
-        <span class="ch-auth-brand-icon"><i class="bi bi-chat-heart-fill"></i></span>
-        <span class="ch-auth-kicker">JOIN THE CONVERSATION</span>
-        <h1>Your people.<br />One place.</h1>
-        <p>Create your ConnectHub account and make it easier to keep in touch.</p>
-        <div class="ch-auth-feature"><i class="bi bi-chat-dots"></i> Message and share media</div>
+<section class="ch-auth-page ch-auth-page-pro ch-auth-register">
+    <aside class="ch-auth-decoration">
+        <a class="ch-auth-brand" asp-controller="Home" asp-action="Index">
+            <span class="ch-auth-brand-icon"><i class="bi bi-chat-heart-fill"></i></span>
+            <span>Connect<span>Hub</span></span>
+        </a>
+        <span class="ch-auth-kicker">A BETTER WAY TO STAY IN TOUCH</span>
+        <h1>Bring your conversations together.</h1>
+        <p>Create your free ConnectHub account and start sharing messages, photos, videos and moments with your people.</p>
         <div class="ch-auth-feature"><i class="bi bi-people"></i> Find and connect with people</div>
-        <div class="ch-auth-feature"><i class="bi bi-camera-video"></i> Talk face to face</div>
-    </div>
-    <div class="ch-auth-card">
+        <div class="ch-auth-feature"><i class="bi bi-images"></i> Share photos, videos and files</div>
+        <div class="ch-auth-feature"><i class="bi bi-telephone-video"></i> Audio and video calling</div>
+        <div class="ch-auth-decoration-foot"><i class="bi bi-heart-fill"></i> Your people. One place.</div>
+    </aside>
+
+    <div class="ch-auth-card ch-auth-card-pro">
         <span class="ch-page-kicker">GET STARTED</span>
         <h2>Create your account</h2>
-        <p class="ch-auth-subtitle">A few details and you're ready to connect.</p>
-        <form asp-action="Register" method="post" class="ch-form">
+        <p class="ch-auth-subtitle">It only takes a minute to join ConnectHub.</p>
+
+        <div class="ch-social-stack" aria-label="Other registration methods">
+            <button type="button" class="ch-social-button" disabled title="Google registration will be available after provider setup">
+                <span class="ch-social-icon ch-google-icon">G</span>
+                <span>Sign up with Google</span>
+                <small>Setup required</small>
+            </button>
+            <button type="button" class="ch-social-button" disabled title="Mobile registration requires an SMS provider">
+                <span class="ch-social-icon"><i class="bi bi-phone"></i></span>
+                <span>Sign up with mobile</span>
+                <small>Setup required</small>
+            </button>
+            <div class="ch-social-row">
+                <button type="button" class="ch-social-button ch-social-compact" disabled title="Facebook registration requires provider credentials">
+                    <span class="ch-social-icon ch-facebook-icon"><i class="bi bi-facebook"></i></span>
+                    <span>Facebook</span>
+                </button>
+                <button type="button" class="ch-social-button ch-social-compact" disabled title="LinkedIn registration requires provider credentials">
+                    <span class="ch-social-icon ch-linkedin-icon"><i class="bi bi-linkedin"></i></span>
+                    <span>LinkedIn</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="ch-auth-divider"><span>OR CREATE WITH EMAIL</span></div>
+
+        <form asp-action="Register" method="post" class="ch-form ch-auth-form-pro">
             @Html.AntiForgeryToken()
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
             <div class="mb-3">
@@ -28,22 +59,24 @@
             </div>
             <div class="mb-3">
                 <label asp-for="Email" class="form-label">Email address</label>
-                <div class="ch-input-icon"><i class="bi bi-envelope"></i><input asp-for="Email" class="form-control" placeholder="you@example.com" autocomplete="email" /></div>
+                <div class="ch-input-icon"><i class="bi bi-envelope"></i><input asp-for="Email" class="form-control" placeholder="name@example.com" autocomplete="email" /></div>
                 <span asp-validation-for="Email" class="text-danger"></span>
             </div>
             <div class="mb-3">
                 <label asp-for="Password" class="form-label">Password</label>
-                <div class="ch-input-icon"><i class="bi bi-lock"></i><input asp-for="Password" type="password" class="form-control" placeholder="Create a password" autocomplete="new-password" /></div>
+                <div class="ch-input-icon"><i class="bi bi-lock"></i><input asp-for="Password" type="password" class="form-control" placeholder="Create a strong password" autocomplete="new-password" /></div>
                 <span asp-validation-for="Password" class="text-danger"></span>
             </div>
-            <div class="mb-4">
+            <div class="mb-3">
                 <label asp-for="ConfirmPassword" class="form-label">Confirm password</label>
-                <div class="ch-input-icon"><i class="bi bi-shield-lock"></i><input asp-for="ConfirmPassword" type="password" class="form-control" placeholder="Re-enter your password" autocomplete="new-password" /></div>
+                <div class="ch-input-icon"><i class="bi bi-shield-lock"></i><input asp-for="ConfirmPassword" type="password" class="form-control" placeholder="Enter password again" autocomplete="new-password" /></div>
                 <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
             </div>
-            <button type="submit" class="btn ch-btn-solid w-100">Create account <i class="bi bi-arrow-right"></i></button>
+            <button type="submit" class="btn ch-btn-solid w-100 ch-auth-submit">Create account <i class="bi bi-arrow-right"></i></button>
         </form>
+
         <p class="ch-auth-switch">Already have an account? <a asp-action="Login">Sign in</a></p>
+        <p class="ch-auth-privacy"><i class="bi bi-shield-check"></i> By joining, you agree to use ConnectHub responsibly.</p>
     </div>
 </section>
 
