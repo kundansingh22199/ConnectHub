@@ -101,6 +101,15 @@ namespace ConnectHub.Infrastructure.Services
                     SenderImageUrl = x.Sender.ProfileImageUrl,
                     Content = x.Content,
                     SentAt = x.SentAt,
+                    Attachments = x.Attachments.Select(a => new AttachmentResponse
+                    {
+                        Id = a.Id,
+                        OriginalFileName = a.OriginalFileName,
+                        ContentType = a.ContentType,
+                        AttachmentType = a.AttachmentType,
+                        FileSizeBytes = a.FileSizeBytes,
+                        Url = "/Chat/DownloadAttachment/" + a.Id
+                    }).ToList(),
 
                     // Read receipt timestamps
                     DeliveredAt = x.DeliveredAt,
