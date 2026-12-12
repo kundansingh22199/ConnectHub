@@ -1460,7 +1460,15 @@
 
             const callType = call.isVideo ? "Video" : "Audio";
 
-            const accept = confirm(
+            const acceptedConversationId = sessionStorage.getItem("connectHubAcceptedCall");
+            const acceptedFromNotification =
+                Number(acceptedConversationId) === Number(call.conversationId);
+
+            if (acceptedFromNotification) {
+                sessionStorage.removeItem("connectHubAcceptedCall");
+            }
+
+            const accept = acceptedFromNotification || confirm(
                 "Incoming " + callType + " Call!\n\nAccept this call?"
             );
 
