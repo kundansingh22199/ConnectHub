@@ -19,6 +19,10 @@ namespace ConnectHub.Application.DTOs
         public string? LastMessage { get; set; }
 
         public DateTime? LastMessageAt { get; set; }
+        public int? LastMessageSenderId { get; set; }
+        public DateTime? LastMessageDeliveredAt { get; set; }
+        public DateTime? LastMessageReadAt { get; set; }
+        public string? LastMessageAttachmentType { get; set; }
 
         public bool IsOnline { get; set; }
 
