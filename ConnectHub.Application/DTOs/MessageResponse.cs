@@ -28,5 +28,7 @@ namespace ConnectHub.Application.DTOs
 
         // Message read time
         public DateTime? ReadAt { get; set; }
+
+        public List<AttachmentResponse> Attachments { get; set; } = new();
     }
 }
