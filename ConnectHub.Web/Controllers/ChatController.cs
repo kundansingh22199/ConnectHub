@@ -68,19 +68,32 @@ namespace ConnectHub.Web.Controllers
                 return RedirectToAction(nameof(Users));
             }
 
-            return RedirectToAction(nameof(Conversation), new
-            {
-                id = conversationId
-            });
+            HttpContext.Session.SetInt32("ActiveConversationId", conversationId);
+            return RedirectToAction(nameof(Conversation));
         }
-        // Load messages of selected conversation
-
-        // Load messages and selected user's details
-        public async Task<IActionResult> Conversation(int id)
+        // Store the selected conversation on the server; its database ID never appears in the URL.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> OpenConversation(int conversationId)
         {
-            if (id <= 0)
-                return BadRequest();
+            int userId = GetCurrentUserId();
 
+            if (conversationId <= 0 ||
+                !await _chatService.IsParticipantAsync(conversationId, userId))
+                return Forbid();
+
+            HttpContext.Session.SetInt32("ActiveConversationId", conversationId);
+            return RedirectToAction(nameof(Conversation));
+        }
+
+        // Load the conversation selected in the authenticated user's server-side session.
+        public async Task<IActionResult> Conversation()
+        {
+            int? selectedConversationId = HttpContext.Session.GetInt32("ActiveConversationId");
+            if (!selectedConversationId.HasValue || selectedConversationId.Value <= 0)
+                return RedirectToAction(nameof(Index));
+
+            int id = selectedConversationId.Value;
             int userId = GetCurrentUserId();
 
             bool isParticipant =
@@ -275,9 +288,8 @@ namespace ConnectHub.Web.Controllers
 
             TempData["Success"] = "File uploaded successfully.";
 
-            return RedirectToAction(
-                nameof(Conversation),
-                new { id = conversationId });
+            HttpContext.Session.SetInt32("ActiveConversationId", conversationId);
+            return RedirectToAction(nameof(Conversation));
         }
 
         // Download only when the current user belongs to the attachment's conversation.
