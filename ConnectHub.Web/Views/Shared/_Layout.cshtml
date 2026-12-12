@@ -189,6 +189,9 @@
                 const callType = call.isVideo ? "Video" : "Audio";
                 toast.innerHTML = '<strong>Incoming ' + callType + ' call</strong><p style="margin:6px 0 12px">Someone is calling you on ConnectHub.</p><button type="button" id="connectHubAcceptCall" style="background:#20b78b;color:#fff;border:0;border-radius:8px;padding:8px 14px;margin-right:8px">Accept</button><button type="button" id="connectHubRejectCall" style="background:#fff;color:#123b3b;border:0;border-radius:8px;padding:8px 14px">Decline</button>';
                 document.getElementById("connectHubAcceptCall").onclick = function () {
+                    // Remember acceptance from the global notification.
+                    // Conversation.cshtml continues the existing WebRTC accept flow.
+                    sessionStorage.setItem("connectHubAcceptedCall", String(call.conversationId));
                     window.location.href = "/Chat/Conversation/" + encodeURIComponent(call.conversationId);
                 };
                 document.getElementById("connectHubRejectCall").onclick = async function () {
