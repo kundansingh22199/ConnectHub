@@ -136,7 +136,6 @@ function updatePreview(message) {
         if (empty) empty.remove();
     }
     const mine = Number(message.senderId) === Number(currentUserId);
-    const mine = Number(message.senderId) === Number(currentUserId);
     const previousUnread = Number(item.dataset.unreadCount || 0);
     item.dataset.lastSenderId = message.senderId;
     item.dataset.lastPreview = messagePreview(message);
