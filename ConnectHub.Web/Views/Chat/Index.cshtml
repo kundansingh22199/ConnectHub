@@ -36,7 +36,7 @@
                     var preview = string.IsNullOrWhiteSpace(chat.LastMessage)
                         ? (chat.LastMessageAttachmentType == "Image" ? "📷 Photo" : chat.LastMessageAttachmentType == "Video" ? "🎥 Video" : chat.LastMessageAttachmentType == "Audio" ? "🎵 Audio" : chat.LastMessageAttachmentType == "Document" ? "📎 Document" : "Start a conversation")
                         : chat.LastMessage;
-                    <a asp-controller="Chat" asp-action="Conversation" asp-route-id="@chat.Id" class="ch-conversation-item"
+                    <a href="/Chat/Conversation" onclick="window.openKChatConversation(@chat.Id); return false;" class="ch-conversation-item"
                        data-conversation-id="@chat.Id" data-other-user-id="@chat.OtherUserId" data-last-sender-id="@chat.LastMessageSenderId" data-unread-count="@chat.UnreadCount">
                         @if (!string.IsNullOrWhiteSpace(chat.ProfileImageUrl)) { <img src="@chat.ProfileImageUrl" alt="@chat.DisplayName" class="ch-avatar-image" /> }
                         else { <span class="ch-avatar-fallback">@(string.IsNullOrWhiteSpace(chat.DisplayName) ? "U" : chat.DisplayName.Substring(0, 1).ToUpper())</span> }
@@ -105,7 +105,11 @@ function makeItem(message) {
     item.className = "ch-conversation-item";
     item.dataset.conversationId = message.conversationId;
     item.dataset.otherUserId = message.senderId;
-    item.href = "/Chat/Conversation/" + encodeURIComponent(message.conversationId);
+    item.href = "/Chat/Conversation";
+    item.addEventListener("click", function (event) {
+        event.preventDefault();
+        window.openKChatConversation(message.conversationId);
+    });
     const avatar = document.createElement("span");
     avatar.className = "ch-avatar-fallback";
     avatar.textContent = (message.senderName || "U").trim().charAt(0).toUpperCase() || "U";
@@ -171,7 +175,7 @@ connection.on("ReceiveMessage", async message => {
             document.body.appendChild(toast);
         }
         toast.textContent = (message.senderName || "New message") + ": " + (message.content || "You received an attachment.");
-        toast.onclick = () => { window.location.href = "/Chat/Conversation/" + encodeURIComponent(message.conversationId); };
+        toast.onclick = () => window.openKChatConversation(message.conversationId);
         clearTimeout(window.connectHubChatNoticeTimer);
         window.connectHubChatNoticeTimer = setTimeout(() => toast.remove(), 7000);
         if ("Notification" in window && Notification.permission === "granted") {
