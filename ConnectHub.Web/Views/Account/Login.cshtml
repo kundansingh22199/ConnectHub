@@ -1,4 +1,4 @@
-@model ConnectHub.Application.DTOs.LoginRequest
+@model KChat.Application.DTOs.LoginRequest
 
 @{
     ViewData["Title"] = "Sign in";
@@ -21,7 +21,7 @@
 
     <div class="ch-auth-card ch-auth-card-pro">
         <span class="ch-page-kicker">WELCOME BACK</span>
-        <h2>Sign in to ConnectHub</h2>
+        <h2>Sign in to KChat</h2>
         <p class="ch-auth-subtitle">Choose how you want to continue.</p>
 
         @if (TempData["Success"] != null) { <div class="alert alert-success ch-auth-alert">@TempData["Success"]</div> }
@@ -68,7 +68,7 @@
             <button type="submit" class="btn ch-btn-solid w-100 ch-auth-submit">Sign in securely <i class="bi bi-arrow-right"></i></button>
         </form>
 
-        <p class="ch-auth-switch">New to ConnectHub? <a asp-action="Register">Create an account</a></p>
+        <p class="ch-auth-switch">New to KChat? <a asp-action="Register">Create an account</a></p>
         <p class="ch-auth-privacy"><i class="bi bi-shield-check"></i> Your account details are protected.</p>
     </div>
 </section>
