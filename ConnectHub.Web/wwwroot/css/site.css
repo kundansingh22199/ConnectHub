@@ -542,3 +542,60 @@ body {
     color: #263b43;
     font-weight: 750;
 }
+
+
+/* Professional sign-in and registration experience */
+.ch-auth-page-pro { width:min(1120px,calc(100% - 40px)); min-height:650px; grid-template-columns:.88fr 1.12fr; border:1px solid #e3ebee; border-radius:28px; box-shadow:0 24px 70px rgba(16,48,62,.11); }
+.ch-auth-page-pro .ch-auth-decoration { position:relative; overflow:hidden; align-items:flex-start; padding:52px 48px; background:radial-gradient(circle at 12% 12%,rgba(73,210,190,.25),transparent 32%),linear-gradient(150deg,#102f43 0%,#075e6b 60%,#078d89 100%); }
+.ch-auth-page-pro .ch-auth-decoration::after { position:absolute; content:""; width:330px; height:330px; right:-175px; bottom:-155px; border:1px solid rgba(255,255,255,.18); border-radius:50%; box-shadow:0 0 0 35px rgba(255,255,255,.035),0 0 0 70px rgba(255,255,255,.025); }
+.ch-auth-brand { display:inline-flex; align-items:center; gap:12px; margin-bottom:62px; color:#fff; text-decoration:none; font-size:1.35rem; font-weight:850; letter-spacing:-.6px; }
+.ch-auth-brand:hover { color:#fff; }
+.ch-auth-brand > span:last-child > span { color:#8fe6db; }
+.ch-auth-page-pro .ch-auth-brand-icon { width:48px; height:48px; margin:0; border-radius:15px; font-size:1.35rem; }
+.ch-auth-page-pro .ch-auth-kicker { color:#9de8df; }
+.ch-auth-page-pro .ch-auth-decoration h1 { max-width:440px; margin:15px 0 17px; font-size:clamp(2.25rem,4vw,3.05rem); line-height:1.08; letter-spacing:-1.7px; }
+.ch-auth-page-pro .ch-auth-decoration > p { max-width:410px; margin-bottom:27px; font-size:.92rem; }
+.ch-auth-page-pro .ch-auth-feature { margin-top:13px; font-size:.84rem; }
+.ch-auth-decoration-foot { position:absolute; bottom:35px; left:48px; color:rgba(255,255,255,.65); font-size:.76rem; letter-spacing:.2px; }
+.ch-auth-decoration-foot i { margin-right:7px; color:#9de8df; font-size:.68rem; }
+.ch-auth-card-pro { width:100%; max-width:570px; justify-self:center; padding:43px 58px; }
+.ch-auth-card-pro h2 { font-size:1.9rem; }
+.ch-auth-card-pro .ch-auth-subtitle { margin-bottom:21px; }
+.ch-social-stack { display:grid; gap:10px; }
+.ch-social-button { position:relative; width:100%; min-height:49px; display:flex; align-items:center; justify-content:center; gap:11px; padding:9px 13px; color:#53636e; background:#fff; border:1px solid #dfe7eb; border-radius:11px; font-size:.84rem; font-weight:700; }
+.ch-social-button:disabled { cursor:not-allowed; opacity:1; color:#697780; background:#f8fafb; }
+.ch-social-button:disabled:hover { border-color:#dfe7eb; }
+.ch-social-button > small { position:absolute; right:11px; color:#9aa5ac; font-size:.58rem; font-weight:650; }
+.ch-social-icon { width:25px; height:25px; display:grid; place-items:center; color:#526572; font-size:1rem; }
+.ch-google-icon { color:#4285f4; font-size:1.2rem; font-weight:900; }
+.ch-facebook-icon { color:#1877f2; font-size:1.08rem; }
+.ch-linkedin-icon { color:#0a66c2; font-size:1.08rem; }
+.ch-social-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.ch-social-compact { min-height:45px; gap:8px; }
+.ch-social-compact > small { display:none; }
+.ch-auth-divider { display:flex; align-items:center; gap:13px; margin:20px 0; color:#9aa6ad; font-size:.62rem; font-weight:800; letter-spacing:1.15px; white-space:nowrap; }
+.ch-auth-divider::before,.ch-auth-divider::after { content:""; height:1px; flex:1; background:#e8eef0; }
+.ch-auth-form-pro .form-label { font-size:.77rem; }
+.ch-auth-form-pro .form-control { min-height:46px; background:#fbfcfd; }
+.ch-auth-submit { min-height:49px !important; margin-top:2px; border-radius:11px !important; }
+.ch-auth-switch { margin-top:20px; }
+.ch-auth-privacy { margin:15px 0 0; color:#94a0a7; font-size:.68rem; text-align:center; }
+.ch-auth-privacy i { margin-right:5px; color:#15977d; }
+.ch-auth-alert { border-radius:10px; font-size:.82rem; }
+@media(max-width:900px) {
+ .ch-auth-page-pro { grid-template-columns:.82fr 1.18fr; }
+ .ch-auth-page-pro .ch-auth-decoration { padding:40px 30px; }
+ .ch-auth-decoration-foot { left:30px; }
+ .ch-auth-card-pro { padding:38px 30px; }
+}
+@media(max-width:700px) {
+ .ch-auth-page-pro { width:min(100% - 24px,540px); grid-template-columns:1fr; min-height:0; margin:0 auto; border-radius:21px; }
+ .ch-auth-page-pro .ch-auth-decoration { min-height:260px; padding:25px 25px 30px; }
+ .ch-auth-brand { margin-bottom:26px; }
+ .ch-auth-page-pro .ch-auth-decoration h1 { max-width:390px; margin:10px 0; font-size:2rem; }
+ .ch-auth-page-pro .ch-auth-decoration > p { margin-bottom:0; font-size:.82rem; }
+ .ch-auth-page-pro .ch-auth-feature,.ch-auth-decoration-foot { display:none; }
+ .ch-auth-card-pro { max-width:none; padding:29px 23px 31px; }
+ .ch-auth-card-pro h2 { font-size:1.55rem; }
+ .ch-social-button > small { right:8px; font-size:.52rem; }
+}
