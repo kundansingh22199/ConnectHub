@@ -1,41 +1,75 @@
 @model ConnectHub.Application.DTOs.LoginRequest
 
 @{
-    ViewData["Title"] = "Login";
+    ViewData["Title"] = "Sign in";
 }
 
-<section class="ch-auth-page">
-    <div class="ch-auth-decoration">
-        <span class="ch-auth-brand-icon"><i class="bi bi-chat-heart-fill"></i></span>
-        <span class="ch-auth-kicker">WELCOME TO CONNECTHUB</span>
-        <h1>Good conversations<br />start here.</h1>
-        <p>Sign in to catch up with your people, share moments and stay connected.</p>
-        <div class="ch-auth-feature"><i class="bi bi-shield-check"></i> Private conversations</div>
-        <div class="ch-auth-feature"><i class="bi bi-lightning-charge"></i> Instant messaging</div>
+<section class="ch-auth-page ch-auth-page-pro">
+    <aside class="ch-auth-decoration">
+        <a class="ch-auth-brand" asp-controller="Home" asp-action="Index">
+            <span class="ch-auth-brand-icon"><i class="bi bi-chat-heart-fill"></i></span>
+            <span>Connect<span>Hub</span></span>
+        </a>
+        <span class="ch-auth-kicker">YOUR SPACE. YOUR PEOPLE.</span>
+        <h1>Every conversation brings us closer.</h1>
+        <p>Sign in to pick up where you left off. Your messages, shared moments and calls are all in one place.</p>
+        <div class="ch-auth-feature"><i class="bi bi-shield-lock"></i> Private conversations</div>
+        <div class="ch-auth-feature"><i class="bi bi-chat-square-dots"></i> Real-time messaging and media</div>
         <div class="ch-auth-feature"><i class="bi bi-camera-video"></i> Audio and video calls</div>
-    </div>
-    <div class="ch-auth-card">
-        <span class="ch-page-kicker">YOUR ACCOUNT</span>
-        <h2>Welcome back</h2>
-        <p class="ch-auth-subtitle">Enter your details to continue.</p>
-        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
-        <form asp-action="Login" method="post" class="ch-form">
+        <div class="ch-auth-decoration-foot"><i class="bi bi-heart-fill"></i> Stay close. Stay connected.</div>
+    </aside>
+
+    <div class="ch-auth-card ch-auth-card-pro">
+        <span class="ch-page-kicker">WELCOME BACK</span>
+        <h2>Sign in to ConnectHub</h2>
+        <p class="ch-auth-subtitle">Choose how you want to continue.</p>
+
+        @if (TempData["Success"] != null) { <div class="alert alert-success ch-auth-alert">@TempData["Success"]</div> }
+
+        <div class="ch-social-stack" aria-label="Other sign-in methods">
+            <button type="button" class="ch-social-button" disabled title="Google sign-in will be available after provider setup">
+                <span class="ch-social-icon ch-google-icon">G</span>
+                <span>Continue with Google</span>
+                <small>Setup required</small>
+            </button>
+            <button type="button" class="ch-social-button" disabled title="Phone OTP will be available after SMS provider setup">
+                <span class="ch-social-icon"><i class="bi bi-phone"></i></span>
+                <span>Continue with mobile</span>
+                <small>Setup required</small>
+            </button>
+            <div class="ch-social-row">
+                <button type="button" class="ch-social-button ch-social-compact" disabled title="Facebook sign-in requires provider credentials">
+                    <span class="ch-social-icon ch-facebook-icon"><i class="bi bi-facebook"></i></span>
+                    <span>Facebook</span>
+                </button>
+                <button type="button" class="ch-social-button ch-social-compact" disabled title="LinkedIn sign-in requires provider credentials">
+                    <span class="ch-social-icon ch-linkedin-icon"><i class="bi bi-linkedin"></i></span>
+                    <span>LinkedIn</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="ch-auth-divider"><span>OR SIGN IN WITH EMAIL</span></div>
+
+        <form asp-action="Login" method="post" class="ch-form ch-auth-form-pro">
             @Html.AntiForgeryToken()
             <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
             <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
             <div class="mb-3">
                 <label asp-for="Email" class="form-label">Email address</label>
-                <div class="ch-input-icon"><i class="bi bi-envelope"></i><input asp-for="Email" class="form-control" placeholder="you@example.com" autocomplete="email" /></div>
+                <div class="ch-input-icon"><i class="bi bi-envelope"></i><input asp-for="Email" class="form-control" placeholder="name@example.com" autocomplete="email" /></div>
                 <span asp-validation-for="Email" class="text-danger"></span>
             </div>
-            <div class="mb-4">
+            <div class="mb-3">
                 <label asp-for="Password" class="form-label">Password</label>
                 <div class="ch-input-icon"><i class="bi bi-lock"></i><input asp-for="Password" type="password" class="form-control" placeholder="Enter your password" autocomplete="current-password" /></div>
                 <span asp-validation-for="Password" class="text-danger"></span>
             </div>
-            <button type="submit" class="btn ch-btn-solid w-100">Sign in <i class="bi bi-arrow-right"></i></button>
+            <button type="submit" class="btn ch-btn-solid w-100 ch-auth-submit">Sign in securely <i class="bi bi-arrow-right"></i></button>
         </form>
+
         <p class="ch-auth-switch">New to ConnectHub? <a asp-action="Register">Create an account</a></p>
+        <p class="ch-auth-privacy"><i class="bi bi-shield-check"></i> Your account details are protected.</p>
     </div>
 </section>
 
