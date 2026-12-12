@@ -953,7 +953,7 @@
                 const caption = messageInput.value.trim();
 
                 if (caption.length > 1000) {
-                    alert("Attachment caption cannot exceed 1000 characters.");
+                    window.showKChatToast("Caption is too long", "Attachment captions can contain up to 1,000 characters.", "warning");
                     return;
                 }
 
@@ -990,7 +990,7 @@
                 }
                 catch (error) {
                     console.error("Send Attachment Error:", error);
-                    alert(error.message || "Attachment send nahi hua.");
+                    window.showKChatToast("Attachment not sent", error.message || "We couldn’t send this attachment. Please try again.", "danger");
                 }
                 finally {
                     sendButton.innerHTML = originalButtonContent;
@@ -1044,7 +1044,7 @@
 
                 console.error("Send Message Error:", error);
 
-                alert("Message send nahi hua.");
+                window.showKChatToast("Message not sent", "Your message could not be sent. Check your connection and try again.", "danger");
 
             }
             finally {
@@ -1396,19 +1396,19 @@
 
                 if (chatUserId <= 0 || chatUserId === currentUserId) {
 
-                    alert("Invalid receiver.");
+                    window.showKChatToast("Unable to call", "This conversation recipient is not valid.", "warning");
                     return;
                 }
 
                 if (callConnection.state !== signalR.HubConnectionState.Connected) {
 
-                    alert("Calling server connected nahi hai.");
+                    window.showKChatToast("Calling service unavailable", "KChat is reconnecting to the calling service. Please try again in a moment.", "warning");
                     return;
                 }
 
                 if (activeCallUserId !== null) {
 
-                    alert("A call is already active.");
+                    window.showKChatToast("Call already in progress", "End the current call before starting another one.", "info");
                     return;
                 }
 
@@ -1432,7 +1432,7 @@
 
                 console.error("Start Call Error:", error);
 
-                alert("Call request send nahi hui.");
+                window.showKChatToast("Call could not be started", window.getKChatCallErrorMessage(error, "signal"), "danger");
 
                 hideCallPanel();
             }
@@ -1470,9 +1470,12 @@
                 sessionStorage.removeItem("connectHubAcceptedCall");
             }
 
-            const accept = acceptedFromNotification || confirm(
-                "Incoming " + callType + " Call!\n\nAccept this call?"
-            );
+            const accept = acceptedFromNotification || await window.showKChatConfirm({
+                title: "Incoming " + callType.toLowerCase() + " call",
+                message: "Would you like to accept this incoming " + callType.toLowerCase() + " call?",
+                confirmText: "Accept call",
+                cancelText: "Decline"
+            });
 
             try {
 
@@ -1509,7 +1512,7 @@
 
                 console.error("Incoming Call Error:", error);
 
-                alert("Call response send nahi ho paya.");
+                window.showKChatToast("Unable to respond to call", "Your response could not be sent. Please check your connection and try again.", "danger");
 
                 hideCallPanel();
             }
@@ -1578,7 +1581,7 @@
 
                 console.error("Create Offer Error:", error);
 
-                alert("Microphone/Camera access ya offer create karne mein problem hai.");
+                window.showKChatToast("Unable to start call", window.getKChatCallErrorMessage(error, "offer"), "danger", 8500);
 
                 try {
 
@@ -1657,7 +1660,7 @@
 
                 console.error("Receive Offer Error:", error);
 
-                alert("Call connect nahi ho payi.");
+                window.showKChatToast("Call connection failed", window.getKChatCallErrorMessage(error, "answer"), "danger", 8500);
 
                 hideCallPanel();
             }
@@ -1693,7 +1696,7 @@
 
                 console.error("Receive Answer Error:", error);
 
-                alert("Call answer process mein problem hai.");
+                window.showKChatToast("Unable to complete call", window.getKChatCallErrorMessage(error, "answer"), "danger", 8500);
 
                 hideCallPanel();
             }
