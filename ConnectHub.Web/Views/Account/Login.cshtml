@@ -1,54 +1,42 @@
-﻿@model ConnectHub.Application.DTOs.LoginRequest
+@model ConnectHub.Application.DTOs.LoginRequest
 
 @{
     ViewData["Title"] = "Login";
 }
 
-<div class="container mt-5" style="max-width: 450px;">
-    <div class="card shadow p-4">
-        <h3 class="text-center mb-4">Welcome Back</h3>
-
-        @if (TempData["Success"] != null)
-        {
-            <div class="alert alert-success">
-                @TempData["Success"]
-            </div>
-        }
-
-        <form asp-action="Login" method="post">
+<section class="ch-auth-page">
+    <div class="ch-auth-decoration">
+        <span class="ch-auth-brand-icon"><i class="bi bi-chat-heart-fill"></i></span>
+        <span class="ch-auth-kicker">WELCOME TO CONNECTHUB</span>
+        <h1>Good conversations<br />start here.</h1>
+        <p>Sign in to catch up with your people, share moments and stay connected.</p>
+        <div class="ch-auth-feature"><i class="bi bi-shield-check"></i> Private conversations</div>
+        <div class="ch-auth-feature"><i class="bi bi-lightning-charge"></i> Instant messaging</div>
+        <div class="ch-auth-feature"><i class="bi bi-camera-video"></i> Audio and video calls</div>
+    </div>
+    <div class="ch-auth-card">
+        <span class="ch-page-kicker">YOUR ACCOUNT</span>
+        <h2>Welcome back</h2>
+        <p class="ch-auth-subtitle">Enter your details to continue.</p>
+        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        <form asp-action="Login" method="post" class="ch-form">
             @Html.AntiForgeryToken()
             <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
-            <div asp-validation-summary="ModelOnly"
-                 class="text-danger"></div>
-
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
             <div class="mb-3">
-                <label asp-for="Email"></label>
-                <input asp-for="Email" class="form-control" />
-                <span asp-validation-for="Email"
-                      class="text-danger"></span>
+                <label asp-for="Email" class="form-label">Email address</label>
+                <div class="ch-input-icon"><i class="bi bi-envelope"></i><input asp-for="Email" class="form-control" placeholder="you@example.com" autocomplete="email" /></div>
+                <span asp-validation-for="Email" class="text-danger"></span>
             </div>
-
-            <div class="mb-3">
-                <label asp-for="Password"></label>
-                <input asp-for="Password" type="password"
-                       class="form-control" />
-                <span asp-validation-for="Password"
-                      class="text-danger"></span>
+            <div class="mb-4">
+                <label asp-for="Password" class="form-label">Password</label>
+                <div class="ch-input-icon"><i class="bi bi-lock"></i><input asp-for="Password" type="password" class="form-control" placeholder="Enter your password" autocomplete="current-password" /></div>
+                <span asp-validation-for="Password" class="text-danger"></span>
             </div>
-
-            <button type="submit"
-                    class="btn btn-primary w-100">
-                Login
-            </button>
+            <button type="submit" class="btn ch-btn-solid w-100">Sign in <i class="bi bi-arrow-right"></i></button>
         </form>
-
-        <p class="text-center mt-3">
-            New user?
-            <a asp-action="Register">Create Account</a>
-        </p>
+        <p class="ch-auth-switch">New to ConnectHub? <a asp-action="Register">Create an account</a></p>
     </div>
-</div>
+</section>
 
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
