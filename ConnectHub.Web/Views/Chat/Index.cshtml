@@ -103,6 +103,7 @@ function makeItem(message) {
     const item = document.createElement("a");
     item.className = "ch-conversation-item";
     item.dataset.conversationId = message.conversationId;
+    item.dataset.otherUserId = message.senderId;
     item.href = "/Chat/Conversation/" + encodeURIComponent(message.conversationId);
     const avatar = document.createElement("span");
     avatar.className = "ch-avatar-fallback";
