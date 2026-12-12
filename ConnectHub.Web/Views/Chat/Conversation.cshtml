@@ -946,17 +946,55 @@
             // to post it to UploadAttachment. The server saves it and broadcasts
             // ReceiveMessage through SignalR to the conversation participants.
             if (attachmentInput.files.length > 0) {
+                e.preventDefault();
+
                 const caption = messageInput.value.trim();
 
                 if (caption.length > 1000) {
-                    e.preventDefault();
                     alert("Attachment caption cannot exceed 1000 characters.");
                     return;
                 }
 
                 document.getElementById("captionInput").value = caption;
+
+                const originalButtonContent = sendButton.innerHTML;
                 sendButton.disabled = true;
                 sendButton.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>';
+
+                try {
+                    const response = await fetch(sendMessageForm.action, {
+                        method: "POST",
+                        body: new FormData(sendMessageForm),
+                        headers: {
+                            "X-Requested-With": "XMLHttpRequest"
+                        }
+                    });
+
+                    const result = await response.json();
+
+                    if (!response.ok || !result.success) {
+                        throw new Error(result.message || "Attachment could not be sent.");
+                    }
+
+                    // The server broadcasts the saved attachment to this chat
+                    // through SignalR, so the message appears without a reload.
+                    attachmentInput.value = "";
+                    messageInput.value = "";
+                    document.getElementById("captionInput").value = "";
+                    selectedFileName.textContent = "";
+                    selectedFilePreview.classList.add("d-none");
+                    selectedFilePreview.classList.remove("d-flex");
+                    messageInput.focus();
+                }
+                catch (error) {
+                    console.error("Send Attachment Error:", error);
+                    alert(error.message || "Attachment send nahi hua.");
+                }
+                finally {
+                    sendButton.innerHTML = originalButtonContent;
+                    updateSendButtonState();
+                }
+
                 return;
             }
 
