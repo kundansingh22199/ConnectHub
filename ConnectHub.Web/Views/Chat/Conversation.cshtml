@@ -1095,10 +1095,7 @@
         // CALL HUB CONNECTION
         // =====================================
 
-        const callConnection = new signalR.HubConnectionBuilder()
-            .withUrl("/callHub")
-            .withAutomaticReconnect()
-            .build();
+        const callConnection = window.callConnection;
 
 
         // =====================================
@@ -1444,7 +1441,7 @@
         // INCOMING CALL
         // =====================================
 
-        callConnection.on("IncomingCall", async function (call) {
+        async function handleIncomingCall(call) {
 
             if (Number(call.conversationId) !== Number(conversationId)) {
                 return;
@@ -1506,7 +1503,24 @@
 
                 hideCallPanel();
             }
-        });
+        }
+
+        callConnection.on("IncomingCall", handleIncomingCall);
+
+        // If the user accepted from another page, continue handling the call here.
+        const pendingCallJson = sessionStorage.getItem("connectHubPendingCall");
+        if (pendingCallJson) {
+            try {
+                const pendingCall = JSON.parse(pendingCallJson);
+                if (Number(pendingCall.conversationId) === Number(conversationId)) {
+                    sessionStorage.removeItem("connectHubPendingCall");
+                    window.callConnectionReady.then(() => handleIncomingCall(pendingCall));
+                }
+            } catch (error) {
+                console.error("Pending call restore error:", error);
+                sessionStorage.removeItem("connectHubPendingCall");
+            }
+        }
 
 
         // =====================================
@@ -1779,17 +1793,11 @@
         // =====================================
 
         async function startCallConnection() {
-
             try {
-
-                await callConnection.start();
-
-                console.log("CallHub Connected");
-
-            }
-            catch (error) {
-
-                console.error("CallHub Connection Error:", error);
+                await window.callConnectionReady;
+                console.log("Shared CallHub Ready");
+            } catch (error) {
+                console.error("Shared CallHub Connection Error:", error);
             }
         }
 
