@@ -2,6 +2,10 @@
 using ConnectHub.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using ConnectHub.Infrastructure.Data;
+using ConnectHub.Domain.Entities;
+using System.IO;
 using System.Security.Claims;
 
 namespace ConnectHub.Web.Controllers
@@ -10,10 +14,17 @@ namespace ConnectHub.Web.Controllers
     public class ChatController : Controller
     {
         private readonly IChatService _chatService;
+        private readonly ApplicationDbContext _context;
+        private readonly IWebHostEnvironment _environment;
 
-        public ChatController(IChatService chatService)
+        public ChatController(
+            IChatService chatService,
+            ApplicationDbContext context,
+            IWebHostEnvironment environment)
         {
             _chatService = chatService;
+            _context = context;
+            _environment = environment;
         }
 
         // Chat main page
@@ -97,6 +108,159 @@ namespace ConnectHub.Web.Controllers
             return View("Conversation", messages);
         }
 
+
+
+        // Upload an attachment to a conversation.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(26_214_400)]
+        public async Task<IActionResult> UploadAttachment(
+            int conversationId,
+            IFormFile? file,
+            string? caption)
+        {
+            int userId = GetCurrentUserId();
+
+            if (conversationId <= 0 ||
+                !await _chatService.IsParticipantAsync(conversationId, userId))
+                return Forbid();
+
+            if (file == null || file.Length <= 0)
+                return BadRequest(new { message = "Please select a file." });
+
+            const long maxFileSize = 25 * 1024 * 1024;
+            if (file.Length > maxFileSize)
+                return BadRequest(new { message = "Maximum file size is 25 MB." });
+
+            string extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+
+            var allowedTypes = new Dictionary<string, (string ContentType, string Category)>
+            {
+                [".jpg"] = ("image/jpeg", "Image"),
+                [".jpeg"] = ("image/jpeg", "Image"),
+                [".png"] = ("image/png", "Image"),
+                [".gif"] = ("image/gif", "Image"),
+                [".webp"] = ("image/webp", "Image"),
+                [".mp3"] = ("audio/mpeg", "Audio"),
+                [".wav"] = ("audio/wav", "Audio"),
+                [".ogg"] = ("audio/ogg", "Audio"),
+                [".m4a"] = ("audio/mp4", "Audio"),
+                [".mp4"] = ("video/mp4", "Video"),
+                [".webm"] = ("video/webm", "Video"),
+                [".mov"] = ("video/quicktime", "Video"),
+                [".pdf"] = ("application/pdf", "Document"),
+                [".doc"] = ("application/msword", "Document"),
+                [".docx"] = ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Document"),
+                [".xls"] = ("application/vnd.ms-excel", "Document"),
+                [".xlsx"] = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Document"),
+                [".txt"] = ("text/plain", "Document")
+            };
+
+            if (!allowedTypes.TryGetValue(extension, out var fileInfo))
+                return BadRequest(new { message = "This file type is not allowed." });
+
+            string? safeCaption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim();
+            if (safeCaption?.Length > 1000)
+                return BadRequest(new { message = "Caption cannot exceed 1000 characters." });
+
+            string storageFolder = Path.Combine(
+                _environment.ContentRootPath, "App_Data", "ChatUploads");
+            Directory.CreateDirectory(storageFolder);
+
+            string storedFileName = $"{Guid.NewGuid():N}{extension}";
+            string physicalPath = Path.Combine(storageFolder, storedFileName);
+            string relativePath = Path.Combine("App_Data", "ChatUploads", storedFileName)
+                .Replace(Path.DirectorySeparatorChar, '/');
+
+            var message = new Message
+            {
+                ConversationId = conversationId,
+                SenderId = userId,
+                Content = safeCaption ?? string.Empty,
+                SentAt = DateTime.UtcNow
+            };
+
+            var attachment = new MessageAttachment
+            {
+                OriginalFileName = Path.GetFileName(file.FileName),
+                StoredFileName = storedFileName,
+                ContentType = fileInfo.ContentType,
+                AttachmentType = fileInfo.Category,
+                FileSizeBytes = file.Length,
+                StoragePath = relativePath,
+                UploadedAt = DateTime.UtcNow,
+                Message = message
+            };
+
+            try
+            {
+                await using (var stream = new FileStream(
+                    physicalPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    await file.CopyToAsync(stream);
+                }
+
+                _context.Messages.Add(message);
+                _context.MessageAttachments.Add(attachment);
+                await _context.SaveChangesAsync();
+            }
+            catch
+            {
+                if (System.IO.File.Exists(physicalPath))
+                    System.IO.File.Delete(physicalPath);
+                throw;
+            }
+
+            return Ok(new
+            {
+                messageId = message.Id,
+                attachmentId = attachment.Id,
+                fileName = attachment.OriginalFileName,
+                attachmentType = attachment.AttachmentType,
+                contentType = attachment.ContentType,
+                fileSizeBytes = attachment.FileSizeBytes,
+                url = Url.Action(nameof(DownloadAttachment), new { id = attachment.Id })
+            });
+        }
+
+        // Download only when the current user belongs to the attachment's conversation.
+        [HttpGet]
+        public async Task<IActionResult> DownloadAttachment(int id)
+        {
+            int userId = GetCurrentUserId();
+
+            var attachment = await _context.MessageAttachments
+                .AsNoTracking()
+                .Include(a => a.Message)
+                .FirstOrDefaultAsync(a => a.Id == id);
+
+            if (attachment == null)
+                return NotFound();
+
+            if (!await _chatService.IsParticipantAsync(
+                attachment.Message.ConversationId, userId))
+                return Forbid();
+
+            string storageRoot = Path.GetFullPath(Path.Combine(
+                _environment.ContentRootPath, "App_Data", "ChatUploads"));
+            string physicalPath = Path.GetFullPath(Path.Combine(
+                _environment.ContentRootPath,
+                attachment.StoragePath.Replace('/', Path.DirectorySeparatorChar)));
+
+            if (!physicalPath.StartsWith(
+                storageRoot + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase))
+                return BadRequest();
+
+            if (!System.IO.File.Exists(physicalPath))
+                return NotFound();
+
+            return PhysicalFile(
+                physicalPath,
+                attachment.ContentType,
+                attachment.OriginalFileName,
+                enableRangeProcessing: true);
+        }
 
         // Get logged-in user's ID from authentication cookie
         private int GetCurrentUserId()
