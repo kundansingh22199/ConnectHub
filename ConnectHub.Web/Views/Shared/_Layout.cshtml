@@ -146,6 +146,51 @@
                 window.chatListConnection.onreconnected(() => console.log("Global ChatHub Reconnected"));
             }
 
+            // One CallHub connection for the entire signed-in website.
+            // This keeps incoming calls available on Home, Chats, People and Conversation pages.
+            window.callConnection = new signalR.HubConnectionBuilder()
+                .withUrl("/callHub")
+                .withAutomaticReconnect()
+                .build();
+
+            window.callConnection.on("IncomingCall", function (call) {
+                const onConversation = currentController === "Chat" && currentAction === "Conversation";
+                if (onConversation) return; // Conversation page handles the call UI itself.
+
+                sessionStorage.setItem("connectHubPendingCall", JSON.stringify(call));
+
+                let toast = document.getElementById("connectHubIncomingCall");
+                if (!toast) {
+                    toast = document.createElement("div");
+                    toast.id = "connectHubIncomingCall";
+                    toast.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:99999;background:#123b3b;color:#fff;padding:18px;border-radius:14px;box-shadow:0 8px 30px #0004;max-width:340px;width:calc(100% - 40px);";
+                    document.body.appendChild(toast);
+                }
+                const callType = call.isVideo ? "Video" : "Audio";
+                toast.innerHTML = '<strong>Incoming ' + callType + ' call</strong><p style="margin:6px 0 12px">Someone is calling you on ConnectHub.</p><button type="button" id="connectHubAcceptCall" style="background:#20b78b;color:#fff;border:0;border-radius:8px;padding:8px 14px;margin-right:8px">Accept</button><button type="button" id="connectHubRejectCall" style="background:#fff;color:#123b3b;border:0;border-radius:8px;padding:8px 14px">Decline</button>';
+                document.getElementById("connectHubAcceptCall").onclick = function () {
+                    window.location.href = "/Chat/Conversation/" + encodeURIComponent(call.conversationId);
+                };
+                document.getElementById("connectHubRejectCall").onclick = async function () {
+                    try {
+                        await window.callConnection.invoke("RejectCall", call.conversationId, call.callerId);
+                    } catch (error) { console.error("Reject call error:", error); }
+                    sessionStorage.removeItem("connectHubPendingCall");
+                    toast.remove();
+                };
+                if ("Notification" in window && Notification.permission === "granted") {
+                    new Notification("Incoming " + callType + " call", { body: "Open ConnectHub to answer." });
+                }
+            });
+
+            window.callConnectionReady = window.callConnection.start()
+                .then(() => console.log("Global CallHub Connected"))
+                .catch(error => {
+                    console.error("Global CallHub Error:", error);
+                    throw error;
+                });
+            window.callConnection.onreconnected(() => console.log("Global CallHub Reconnected"));
+
             window.presenceConnection.start()
                 .then(() => console.log("Presence connected"))
                 .catch(error => console.error("Presence error:", error));
@@ -158,6 +203,9 @@
                         if (window.chatListConnection &&
                             window.chatListConnection.state !== signalR.HubConnectionState.Disconnected) {
                             await window.chatListConnection.stop();
+                        }
+                        if (window.callConnection && window.callConnection.state !== signalR.HubConnectionState.Disconnected) {
+                            await window.callConnection.stop();
                         }
                         if (window.presenceConnection.state !== signalR.HubConnectionState.Disconnected) {
                             await window.presenceConnection.stop();
