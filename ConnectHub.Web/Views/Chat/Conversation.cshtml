@@ -186,7 +186,8 @@
                                          data-attachment-type="@attachment.AttachmentType"
                                          data-content-type="@attachment.ContentType"
                                          data-file-name="@attachment.OriginalFileName"
-                                         data-file-size="@attachment.FileSizeBytes">
+                                         data-file-size="@attachment.FileSizeBytes"
+                                         data-is-mine="@isMine.ToString().ToLowerInvariant()">
                                         <div class="d-flex align-items-center gap-2 p-2 border rounded-3 bg-white">
                                             <i class="bi bi-paperclip fs-4"></i>
                                             <div class="flex-grow-1 overflow-hidden">
@@ -546,7 +547,7 @@
             return (size / (1024 * 1024)).toFixed(1) + " MB";
         }
 
-        function createAttachmentCard(attachment) {
+        function createAttachmentCard(attachment, isMine) {
             const card = document.createElement("div");
             card.className = "mb-2 kchat-attachment";
             card.dataset.attachmentUrl = attachment.url || "";
@@ -576,16 +577,20 @@
             details.appendChild(size);
             row.appendChild(details);
 
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "btn btn-sm btn-primary kchat-download-attachment";
-            button.innerHTML = '<i class="bi bi-download"></i> Download';
-            row.appendChild(button);
+            if (!isMine) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "btn btn-sm btn-primary kchat-download-attachment";
+                button.innerHTML = '<i class="bi bi-download"></i> Download';
+                row.appendChild(button);
+            }
             card.appendChild(row);
 
             const preview = document.createElement("div");
             preview.className = "kchat-attachment-preview mt-2";
             card.appendChild(preview);
+
+            if (isMine) showSenderAttachment(card);
             return card;
         }
 
@@ -642,6 +647,54 @@
             }
         }
 
+        function showSenderAttachment(card) {
+            const type = card.dataset.attachmentType;
+            const name = card.dataset.fileName;
+            const url = card.dataset.attachmentUrl;
+            const preview = card.querySelector(".kchat-attachment-preview");
+            if (!url || !preview) return;
+            preview.replaceChildren();
+
+            if (type === "Image") {
+                const imageLink = document.createElement("a");
+                imageLink.href = url;
+                imageLink.target = "_blank";
+                imageLink.rel = "noopener";
+                const image = document.createElement("img");
+                image.src = url;
+                image.alt = name;
+                image.className = "img-fluid rounded";
+                image.style.maxWidth = "250px";
+                image.style.maxHeight = "220px";
+                imageLink.appendChild(image);
+                preview.appendChild(imageLink);
+            } else if (type === "Audio") {
+                const audio = document.createElement("audio");
+                audio.controls = true;
+                audio.preload = "metadata";
+                audio.style.maxWidth = "250px";
+                audio.src = url;
+                preview.appendChild(audio);
+            } else if (type === "Video") {
+                const video = document.createElement("video");
+                video.controls = true;
+                video.preload = "metadata";
+                video.className = "img-fluid rounded";
+                video.style.maxWidth = "280px";
+                video.style.maxHeight = "220px";
+                video.src = url;
+                preview.appendChild(video);
+            } else {
+                const openLink = document.createElement("a");
+                openLink.href = url;
+                openLink.target = "_blank";
+                openLink.rel = "noopener";
+                openLink.className = "btn btn-sm btn-outline-secondary";
+                openLink.textContent = "Open " + name;
+                preview.appendChild(openLink);
+            }
+        }
+
         function openKChatMediaCache() {
             return new Promise(function (resolve, reject) {
                 const request = indexedDB.open("KChatMediaCache", 1);
@@ -679,7 +732,10 @@
 
                 records.forEach(function (record) {
                     const card = Array.from(document.querySelectorAll(".kchat-attachment"))
-                        .find(function (item) { return item.dataset.attachmentUrl === record.url; });
+                        .find(function (item) {
+                            return item.dataset.attachmentUrl === record.url &&
+                                item.dataset.isMine !== "true";
+                        });
                     if (card && record.blob) {
                         showDownloadedAttachment(card, URL.createObjectURL(record.blob));
                     }
@@ -744,6 +800,10 @@
             const card = element.closest(".kchat-attachment");
             if (card) element.textContent = formatAttachmentSize(card.dataset.fileSize);
         });
+
+        // Sender already has the original file: show it normally.
+        // Receiver keeps the download-first flow and local device cache.
+        document.querySelectorAll('.kchat-attachment[data-is-mine="true"]').forEach(showSenderAttachment);
 
 
         // =====================================
@@ -855,7 +915,7 @@
             // Show only a download card until this device has downloaded the file.
             if (Array.isArray(message.attachments)) {
                 message.attachments.forEach(function (attachment) {
-                    messageBox.appendChild(createAttachmentCard(attachment));
+                    messageBox.appendChild(createAttachmentCard(attachment, isMine));
                 });
             }
 
