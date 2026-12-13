@@ -22,7 +22,7 @@ namespace ConnectHub.Infrastructure.Services
         {
             var conversations = await _context.ConversationParticipants
                 .Where(x => x.UserId == userId &&
-                    (!x.IsHidden || (x.DeletedAt != null && x.Conversation.Messages.Any(m => m.SentAt > x.DeletedAt.Value))))
+                    (!x.IsHidden || (x.DeletedAt != null && x.Conversation.Messages.Any(m => m.SentAt > x.DeletedAt.Value && !m.IsDeletedForEveryone && !m.UserDeletions.Any(d => d.UserId == userId)))))
                 .Select(x => new ConversationResponse
                 {
                     Id = x.Conversation.Id,
@@ -62,7 +62,7 @@ namespace ConnectHub.Infrastructure.Services
                         .FirstOrDefault(),
 
                     LastMessageAt = x.Conversation.Messages
-                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
+                         .Where(m => (x.DeletedAt == null || m.SentAt > x.DeletedAt.Value) && !m.UserDeletions.Any(d => d.UserId == userId))
                         .OrderByDescending(m => m.SentAt)
                         .Select(m => (DateTime?)m.SentAt)
                         .FirstOrDefault(),
@@ -88,7 +88,7 @@ namespace ConnectHub.Infrastructure.Services
                     LastMessageAttachmentType = x.Conversation.Messages
                         .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
                         .OrderByDescending(m => m.SentAt)
-                        .Select(m => m.Attachments.Select(a => a.AttachmentType).FirstOrDefault())
+                         .Select(m => m.IsDeletedForEveryone ? null : m.Attachments.Select(a => a.AttachmentType).FirstOrDefault())
                         .FirstOrDefault(),
 
                     // Count only incoming messages that have not been read.
