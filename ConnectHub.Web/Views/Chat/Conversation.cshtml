@@ -400,6 +400,28 @@
             return details;
         }
 
+        function showDeletedMessage(messageElement) {
+            messageElement.querySelectorAll("img, audio, video, a").forEach(function (media) {
+                media.remove();
+            });
+
+            let body = messageElement.querySelector(".ch-message-content");
+            if (!body) {
+                const bubble = messageElement.querySelector(".p-3");
+                if (bubble) {
+                    body = document.createElement("div");
+                    body.className = "mb-2 ch-message-content";
+                    const footer = bubble.querySelector(".d-flex.justify-content-end");
+                    if (footer) bubble.insertBefore(body, footer);
+                    else bubble.appendChild(body);
+                }
+            }
+            if (body) body.textContent = "This message was deleted";
+
+            const actions = messageElement.querySelector(".message-actions-menu");
+            if (actions) actions.remove();
+        }
+
         // HTML Elements
         const messageContainer = document.getElementById("messageContainer");
 
@@ -454,13 +476,7 @@
                         messageContainer.appendChild(empty);
                     }
                 } else {
-                    messageElement.querySelectorAll("img, audio, video, a").forEach(function (media) {
-                        media.remove();
-                    });
-                    const body = messageElement.querySelector(".ch-message-content");
-                    if (body) body.textContent = "This message was deleted";
-                    const actions = messageElement.querySelector(".message-actions-menu");
-                    if (actions) actions.remove();
+                    showDeletedMessage(messageElement);
                 }
 
                 if (window.showKChatToast) {
@@ -809,13 +825,7 @@
             if (!messageElement) return;
 
             if (forEveryone) {
-                messageElement.querySelectorAll("img, audio, video, a").forEach(function (media) {
-                    media.remove();
-                });
-                const body = messageElement.querySelector(".ch-message-content");
-                if (body) body.textContent = "This message was deleted";
-                const actions = messageElement.querySelector(".message-actions-menu");
-                if (actions) actions.remove();
+                showDeletedMessage(messageElement);
             } else if (Number(deletedBy) === Number(currentUserId)) {
                 messageElement.remove();
             }
