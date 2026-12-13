@@ -68,25 +68,25 @@ namespace ConnectHub.Infrastructure.Services
                         .FirstOrDefault(),
 
                     LastMessageSenderId = x.Conversation.Messages
-                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
+                        .Where(m => (x.DeletedAt == null || m.SentAt > x.DeletedAt.Value) && !m.UserDeletions.Any(d => d.UserId == userId))
                         .OrderByDescending(m => m.SentAt)
                         .Select(m => (int?)m.SenderId)
                         .FirstOrDefault(),
 
                     LastMessageDeliveredAt = x.Conversation.Messages
-                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
+                        .Where(m => (x.DeletedAt == null || m.SentAt > x.DeletedAt.Value) && !m.UserDeletions.Any(d => d.UserId == userId))
                         .OrderByDescending(m => m.SentAt)
                         .Select(m => m.DeliveredAt)
                         .FirstOrDefault(),
 
                     LastMessageReadAt = x.Conversation.Messages
-                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
+                        .Where(m => (x.DeletedAt == null || m.SentAt > x.DeletedAt.Value) && !m.UserDeletions.Any(d => d.UserId == userId))
                         .OrderByDescending(m => m.SentAt)
                         .Select(m => m.ReadAt)
                         .FirstOrDefault(),
 
                     LastMessageAttachmentType = x.Conversation.Messages
-                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
+                        .Where(m => (x.DeletedAt == null || m.SentAt > x.DeletedAt.Value) && !m.UserDeletions.Any(d => d.UserId == userId))
                         .OrderByDescending(m => m.SentAt)
                          .Select(m => m.IsDeletedForEveryone ? null : m.Attachments.Select(a => a.AttachmentType).FirstOrDefault())
                         .FirstOrDefault(),
