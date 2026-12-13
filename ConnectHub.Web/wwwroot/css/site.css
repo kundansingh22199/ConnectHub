@@ -642,3 +642,73 @@ body {
 .kchat-landing-float{position:absolute;z-index:3;padding:11px 15px;background:#fff;border:1px solid #e4efed;border-radius:13px;box-shadow:0 10px 30px rgba(24,69,67,.12);font-size:12px;font-weight:700;color:#315b58}.kchat-landing-float i{margin-right:7px;color:#168b83}.kchat-float-call{top:48px;right:22px}.kchat-float-secure{bottom:48px;left:18px}
 .kchat-landing-features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:44px}.kchat-landing-features article{display:grid;gap:8px;padding:22px;background:#fff;border:1px solid #e6efed;border-radius:18px}.kchat-landing-features article>i{font-size:22px;color:#168b83}.kchat-landing-features strong{font-size:14px;color:#214544}.kchat-landing-features span{font-size:12px;line-height:1.5;color:#718382}
 @media(max-width:800px){.kchat-landing{padding:36px 18px}.kchat-landing-inner{grid-template-columns:1fr;gap:28px}.kchat-landing-visual{min-height:340px}.kchat-landing-features{grid-template-columns:1fr;gap:12px}.kchat-landing-copy h1{letter-spacing:-1.2px}}
+
+
+/* WhatsApp-style message three-dot actions menu */
+.ch-message-item {
+    position: relative;
+}
+
+.message-actions-menu {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    margin-left: 2px;
+}
+
+.message-actions-menu > summary {
+    list-style: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    color: #59636e;
+    font-size: 21px;
+    line-height: 1;
+    user-select: none;
+}
+
+.message-actions-menu > summary::-webkit-details-marker {
+    display: none;
+}
+
+.message-actions-menu > summary:hover,
+.message-actions-menu[open] > summary {
+    background: rgba(0, 0, 0, 0.08);
+}
+
+.message-actions-dropdown {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 6px);
+    z-index: 30;
+    min-width: 175px;
+    padding: 5px;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 9px;
+    background: #fff;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.16);
+}
+
+.message-actions-dropdown button {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-radius: 6px;
+    padding: 9px 11px;
+    background: transparent;
+    color: #303740;
+    text-align: left;
+    font-size: 13px;
+}
+
+.message-actions-dropdown button:hover {
+    background: #f1f3f5;
+}
+
+.message-actions-dropdown button[data-message-delete="everyone"] {
+    color: #dc3545;
+}
