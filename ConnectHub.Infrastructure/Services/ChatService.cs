@@ -265,6 +265,131 @@ namespace ConnectHub.Infrastructure.Services
             };
         }
 
+        public async Task<bool> EditMessageAsync(int messageId, int userId, string content)
+        {
+            content = content?.Trim() ?? string.Empty;
+            if (content.Length == 0 || content.Length > 5000) return false;
+
+            var message = await _context.Messages
+                .Include(x => x.Attachments)
+                .FirstOrDefaultAsync(x => x.Id == messageId);
+            if (message == null || message.SenderId != userId ||
+                message.IsDeletedForEveryone || message.Attachments.Any() ||
+                !await IsParticipantAsync(message.ConversationId, userId) ||
+                message.SentAt < DateTime.UtcNow.AddMinutes(-15))
+                return false;
+
+            message.Content = content;
+            message.EditedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
+        public async Task<MessageResponse?> ForwardMessageAsync(int messageId, int targetConversationId, int userId)
+        {
+            if (!await IsParticipantAsync(targetConversationId, userId)) return null;
+
+            var source = await _context.Messages
+                .Include(x => x.Attachments)
+                .FirstOrDefaultAsync(x => x.Id == messageId);
+            if (source == null || source.IsDeletedForEveryone ||
+                !await IsParticipantAsync(source.ConversationId, userId) ||
+                await _context.MessageDeletions.AnyAsync(x => x.MessageId == messageId && x.UserId == userId))
+                return null;
+
+            var forwarded = new Message
+            {
+                ConversationId = targetConversationId,
+                SenderId = userId,
+                Content = source.Content,
+                SentAt = DateTime.UtcNow,
+                ForwardedFromMessageId = source.Id,
+                Attachments = source.Attachments.Select(a => new MessageAttachment
+                {
+                    OriginalFileName = a.OriginalFileName,
+                    StoredFileName = a.StoredFileName,
+                    ContentType = a.ContentType,
+                    AttachmentType = a.AttachmentType,
+                    FileSizeBytes = a.FileSizeBytes,
+                    StoragePath = a.StoragePath,
+                    UploadedAt = DateTime.UtcNow
+                }).ToList()
+            };
+
+            _context.Messages.Add(forwarded);
+            await _context.SaveChangesAsync();
+
+            var sender = await _context.Users.AsNoTracking().FirstAsync(x => x.Id == userId);
+            return new MessageResponse
+            {
+                Id = forwarded.Id,
+                ConversationId = forwarded.ConversationId,
+                SenderId = userId,
+                SenderName = sender.FullName,
+                SenderImageUrl = sender.ProfileImageUrl,
+                Content = forwarded.Content,
+                SentAt = forwarded.SentAt,
+                ForwardedFromMessageId = source.Id,
+                ForwardedFromSenderName = source.SenderId == userId
+                    ? "You" : await _context.Users.Where(x => x.Id == source.SenderId).Select(x => x.FullName).FirstOrDefaultAsync(),
+                Attachments = forwarded.Attachments.Select(a => new AttachmentResponse
+                {
+                    Id = a.Id,
+                    OriginalFileName = a.OriginalFileName,
+                    ContentType = a.ContentType,
+                    AttachmentType = a.AttachmentType,
+                    FileSizeBytes = a.FileSizeBytes,
+                    Url = "/Chat/DownloadAttachment/" + a.Id
+                }).ToList()
+            };
+        }
+
+        public async Task<List<MessageReactionResponse>?> ToggleReactionAsync(int messageId, int userId, string emoji)
+        {
+            var allowed = new[] { "👍", "❤️", "😂", "😮", "😢", "🙏" };
+            if (!allowed.Contains(emoji) || !await _context.Messages.AnyAsync(x =>
+                x.Id == messageId && !x.IsDeletedForEveryone) ||
+                !await _context.Messages.AnyAsync(x => x.Id == messageId &&
+                    x.Conversation.Participants.Any(p => p.UserId == userId)))
+                return null;
+
+            var existing = await _context.MessageReactions.FirstOrDefaultAsync(x =>
+                x.MessageId == messageId && x.UserId == userId && x.Emoji == emoji);
+            if (existing == null)
+                _context.MessageReactions.Add(new MessageReaction { MessageId = messageId, UserId = userId, Emoji = emoji });
+            else
+                _context.MessageReactions.Remove(existing);
+
+            await _context.SaveChangesAsync();
+            return await _context.MessageReactions
+                .Where(x => x.MessageId == messageId)
+                .GroupBy(x => x.Emoji)
+                .Select(g => new MessageReactionResponse
+                {
+                    Emoji = g.Key,
+                    Count = g.Count(),
+                    ReactedByCurrentUser = g.Any(x => x.UserId == userId)
+                }).ToListAsync();
+        }
+
+        public async Task<bool> ToggleStarredMessageAsync(int messageId, int userId)
+        {
+            var messageExists = await _context.Messages.AnyAsync(x =>
+                x.Id == messageId && !x.IsDeletedForEveryone &&
+                x.Conversation.Participants.Any(p => p.UserId == userId));
+            if (!messageExists) return false;
+
+            var existing = await _context.StarredMessages.FirstOrDefaultAsync(x =>
+                x.MessageId == messageId && x.UserId == userId);
+            if (existing == null)
+                _context.StarredMessages.Add(new StarredMessage { MessageId = messageId, UserId = userId });
+            else
+                _context.StarredMessages.Remove(existing);
+
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
         // Check conversation membership
         public async Task<bool> IsParticipantAsync(
             int conversationId,
