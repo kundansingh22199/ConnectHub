@@ -381,20 +381,7 @@
             return button;
         }
 
-        messageContainer.addEventListener("click", async function (event) {
-            const button = event.target.closest("[data-message-delete]");
-            if (!button) return;
 
-            const messageId = Number(button.dataset.messageId);
-            const forEveryone = button.dataset.messageDelete === "everyone";
-            const confirmed = await window.showKChatConfirm({
-                title: forEveryone ? "Delete for everyone?" : "Delete message?",
-                message: forEveryone
-                    ? "This message will be removed from every participant's chat."
-                    : "This message will be removed only from your chat.",
-                confirmText: "Delete",
-                cancelText: "Cancel"
-            });
             if (!confirmed) return;
 
             button.disabled = true;
@@ -435,6 +422,21 @@
         // HTML Elements
         const messageContainer =
             document.getElementById("messageContainer");
+
+        messageContainer.addEventListener("click", async function (event) {
+            const button = event.target.closest("[data-message-delete]");
+            if (!button) return;
+
+            const messageId = Number(button.dataset.messageId);
+            const forEveryone = button.dataset.messageDelete === "everyone";
+            const confirmed = await window.showKChatConfirm({
+                title: forEveryone ? "Delete for everyone?" : "Delete message?",
+                message: forEveryone
+                    ? "This message will be removed from every participant's chat."
+                    : "This message will be removed only from your chat.",
+                confirmText: "Delete",
+                cancelText: "Cancel"
+            });
 
         const messageInput =
             document.getElementById("messageInput");
