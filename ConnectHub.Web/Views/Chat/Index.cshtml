@@ -6,6 +6,7 @@
 }
 
 <section class="ch-page-shell ch-chat-list-page">
+    @Html.AntiForgeryToken()
     <div class="ch-page-heading">
         <div>
             <span class="ch-page-kicker"><i class="bi bi-chat-heart-fill"></i> YOUR MESSAGES</span>
@@ -36,6 +37,7 @@
                     var preview = string.IsNullOrWhiteSpace(chat.LastMessage)
                         ? (chat.LastMessageAttachmentType == "Image" ? "📷 Photo" : chat.LastMessageAttachmentType == "Video" ? "🎥 Video" : chat.LastMessageAttachmentType == "Audio" ? "🎵 Audio" : chat.LastMessageAttachmentType == "Document" ? "📎 Document" : "Start a conversation")
                         : chat.LastMessage;
+                    <div class="ch-chat-row" data-chat-row="@chat.Id">
                     <a href="/Chat/Conversation" onclick="window.openKChatConversation(@chat.Id); return false;" class="ch-conversation-item"
                        data-conversation-id="@chat.Id" data-other-user-id="@chat.OtherUserId" data-last-sender-id="@chat.LastMessageSenderId" data-unread-count="@chat.UnreadCount">
                         @if (!string.IsNullOrWhiteSpace(chat.ProfileImageUrl)) { <img src="@chat.ProfileImageUrl" alt="@chat.DisplayName" class="ch-avatar-image" /> }
@@ -65,6 +67,8 @@
                             </small>
                         </span>
                     </a>
+                    <button type="button" class="ch-delete-chat-btn" data-delete-chat="@chat.Id" aria-label="Delete chat" title="Delete chat"><i class="bi bi-trash3"></i></button>
+                    </div>
                 }
             }
         </div>
@@ -72,7 +76,36 @@
 </section>
 
 @section Scripts {
-<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js">// Delete chat for the signed-in user only. Other participants keep their history.
+document.querySelectorAll("[data-delete-chat]").forEach(button => {
+    button.addEventListener("click", async event => {
+        event.preventDefault(); event.stopPropagation();
+        const conversationId = Number(button.dataset.deleteChat);
+        const confirmed = await window.showKChatConfirm({ title: "Delete this chat?", message: "This chat and its previous messages will be removed from your chat list. The other person will still have their chat history. A new message can make this chat appear again.", confirmText: "Delete chat", cancelText: "Cancel", tone: "danger" });
+        if (!confirmed) return;
+        button.disabled = true;
+        try {
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            const response = await fetch("/Chat/DeleteChat", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "RequestVerificationToken": token || "", "X-Requested-With": "XMLHttpRequest" }, body: new URLSearchParams({ conversationId: String(conversationId), __RequestVerificationToken: token || "" }) });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || !result.success) throw new Error(result.message || "Unable to delete this chat.");
+            const row = document.querySelector('[data-chat-row="' + conversationId + '"]');
+            if (row) row.remove();
+            count.textContent = list.querySelectorAll(".ch-conversation-item").length + " conversations";
+            if (!list.querySelector(".ch-conversation-item")) {
+                const empty = document.createElement("div"); empty.className = "ch-empty-state"; empty.id = "emptyConversationState";
+                empty.innerHTML = '<span class="ch-empty-icon"><i class="bi bi-chat-square-heart"></i></span><h3>No conversations yet</h3><p>Your chats will appear here when you connect with someone.</p><a href="/Chat/Users" class="btn ch-btn-solid"><i class="bi bi-person-plus"></i> Discover people</a>';
+                list.appendChild(empty);
+            }
+            if (window.showKChatToast) window.showKChatToast("Chat deleted", "The chat was removed from your list.", "success");
+        } catch (error) {
+            button.disabled = false;
+            if (window.showKChatToast) window.showKChatToast("Unable to delete chat", error.message, "error");
+            else console.error(error);
+        }
+    });
+});
+</script>
 <script>
 const currentUserId = @currentUserId;
 const list = document.getElementById("conversationList");
