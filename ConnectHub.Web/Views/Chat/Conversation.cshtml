@@ -965,6 +965,12 @@
 
         connection.on("ReceiveMessage", async function (message) {
 
+            // Each user receives events for all of their chats. Render only messages
+            // belonging to the conversation currently open in this browser tab.
+            if (Number(message.conversationId) !== Number(conversationId)) {
+                return;
+            }
+
             const messageDiv = document.createElement("div");
 
             const isMine =
