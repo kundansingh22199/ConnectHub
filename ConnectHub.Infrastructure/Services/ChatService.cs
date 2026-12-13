@@ -129,6 +129,38 @@ namespace ConnectHub.Infrastructure.Services
             return true;
         }
 
+        // Delete one message for the current user or for every participant.
+        public async Task<bool> DeleteMessageAsync(int messageId, int userId, bool forEveryone)
+        {
+            var message = await _context.Messages
+                .Include(x => x.UserDeletions)
+                .FirstOrDefaultAsync(x => x.Id == messageId);
+
+            if (message == null || !await IsParticipantAsync(message.ConversationId, userId))
+                return false;
+
+            if (forEveryone)
+            {
+                if (message.SenderId != userId)
+                    return false;
+
+                message.IsDeletedForEveryone = true;
+                message.DeletedForEveryoneAt = DateTime.UtcNow;
+            }
+            else if (!message.UserDeletions.Any(x => x.UserId == userId))
+            {
+                _context.MessageDeletions.Add(new MessageDeletion
+                {
+                    MessageId = message.Id,
+                    UserId = userId,
+                    DeletedAt = DateTime.UtcNow
+                });
+            }
+
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
         // Get messages of a particular conversation
         public async Task<List<MessageResponse>> GetMessagesAsync(
             int conversationId,
@@ -142,6 +174,7 @@ namespace ConnectHub.Infrastructure.Services
 
             var messages = await _context.Messages
                 .Where(x => x.ConversationId == conversationId &&
+                    !x.UserDeletions.Any(d => d.UserId == userId) &&
                     (x.SentAt > (_context.ConversationParticipants
                         .Where(p => p.ConversationId == conversationId && p.UserId == userId)
                         .Select(p => p.DeletedAt)
@@ -154,9 +187,10 @@ namespace ConnectHub.Infrastructure.Services
                     SenderId = x.SenderId,
                     SenderName = x.Sender.FullName,
                     SenderImageUrl = x.Sender.ProfileImageUrl,
-                    Content = x.Content,
+                    Content = x.IsDeletedForEveryone ? "This message was deleted" : x.Content,
+                    IsDeletedForEveryone = x.IsDeletedForEveryone,
                     SentAt = x.SentAt,
-                    Attachments = x.Attachments.Select(a => new AttachmentResponse
+                    Attachments = x.IsDeletedForEveryone ? new List<AttachmentResponse>() : x.Attachments.Select(a => new AttachmentResponse
                     {
                         Id = a.Id,
                         OriginalFileName = a.OriginalFileName,
