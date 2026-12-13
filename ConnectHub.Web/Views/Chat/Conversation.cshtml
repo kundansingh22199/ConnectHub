@@ -555,6 +555,7 @@
             card.dataset.contentType = attachment.contentType || "application/octet-stream";
             card.dataset.fileName = attachment.originalFileName || "Shared file";
             card.dataset.fileSize = attachment.fileSizeBytes || 0;
+            card.dataset.isMine = isMine ? "true" : "false";
 
             const row = document.createElement("div");
             row.className = "d-flex align-items-center gap-2 p-2 border rounded-3 bg-white";
