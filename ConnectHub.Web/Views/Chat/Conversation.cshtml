@@ -712,7 +712,11 @@
                 const blob = await response.blob();
                 // Keep a local browser copy on this device so it can be previewed
                 // again after refreshing the conversation.
-                await cacheDownloadedAttachment(card.dataset.attachmentUrl, blob);
+                try {
+                    await cacheDownloadedAttachment(card.dataset.attachmentUrl, blob);
+                } catch (cacheError) {
+                    console.warn("Media downloaded, but local preview cache could not be saved:", cacheError);
+                }
                 const localUrl = URL.createObjectURL(blob);
 
                 // Save a copy to this device's Downloads folder as well.
