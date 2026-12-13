@@ -21,6 +21,8 @@ namespace ConnectHub.Application.DTOs
 
         public string Content { get; set; } = string.Empty;
 
+        public bool IsDeletedForEveryone { get; set; }
+
         public DateTime SentAt { get; set; }
 
         // Message delivery time
