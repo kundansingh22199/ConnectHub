@@ -44,6 +44,27 @@ namespace ConnectHub.Web.Controllers
             return View(conversations);
         }
 
+        // Delete/clear a chat only for the currently signed-in user.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteChat(int conversationId)
+        {
+            int userId = GetCurrentUserId();
+
+            if (conversationId <= 0)
+                return BadRequest(new { success = false, message = "Invalid conversation." });
+
+            bool deleted = await _chatService.DeleteChatAsync(conversationId, userId);
+            if (!deleted)
+                return NotFound(new { success = false, message = "Conversation not found." });
+
+            int? activeConversationId = HttpContext.Session.GetInt32("ActiveConversationId");
+            if (activeConversationId == conversationId)
+                HttpContext.Session.Remove("ActiveConversationId");
+
+            return Ok(new { success = true, message = "Chat deleted from your chat list." });
+        }
+
         // Display all registered users
         public async Task<IActionResult> Users()
         {
