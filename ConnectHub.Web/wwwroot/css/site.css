@@ -747,6 +747,13 @@ body {
         white-space: normal;
     }
 
+    /* Incoming messages sit on the left: open their menu to the right,
+       otherwise the narrow bubble can push the dropdown outside the chat. */
+    #messageContainer .ch-message-item.justify-content-start .message-actions-dropdown {
+        left: 0;
+        right: auto;
+    }
+
     #messageContainer .message-actions-dropdown button {
         white-space: normal;
         overflow-wrap: anywhere;
