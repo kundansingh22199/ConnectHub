@@ -111,6 +111,24 @@ namespace ConnectHub.Infrastructure.Services
                 .ToList();
         }
 
+        // Hide/clear a conversation only for the current participant.
+        public async Task<bool> DeleteChatAsync(int conversationId, int userId)
+        {
+            var participant = await _context.ConversationParticipants
+                .FirstOrDefaultAsync(x =>
+                    x.ConversationId == conversationId &&
+                    x.UserId == userId);
+
+            if (participant == null)
+                return false;
+
+            participant.DeletedAt = DateTime.UtcNow;
+            participant.IsHidden = true;
+
+            await _context.SaveChangesAsync();
+            return true;
+        }
+
         // Get messages of a particular conversation
         public async Task<List<MessageResponse>> GetMessagesAsync(
             int conversationId,
