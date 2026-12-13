@@ -156,7 +156,7 @@
                 {
                     bool isMine = message.SenderId == currentUserId;
 
-                    <div class="d-flex mb-3
+                    <div class="d-flex mb-3 ch-message-item
                                         @(isMine ? "justify-content-end" : "justify-content-start")"
                          data-message-id="@message.Id"
                          data-sender-id="@message.SenderId">
@@ -174,7 +174,7 @@
 
                             @if (!string.IsNullOrWhiteSpace(message.Content))
                             {
-                                <div class="mb-2" style="white-space:pre-wrap;">@message.Content</div>
+                                <div class="mb-2 ch-message-content" style="white-space:pre-wrap;">@message.Content</div>
                             }
 
                             @if (message.Attachments != null && message.Attachments.Any())
@@ -255,19 +255,16 @@
 
                                 @if (!message.IsDeletedForEveryone)
                                 {
-                                    <button type="button" class="btn btn-sm btn-link text-danger p-0"
-                                            data-message-delete="me" data-message-id="@message.Id"
-                                            title="Delete for me" aria-label="Delete message for me">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                    @if (isMine)
-                                    {
-                                        <button type="button" class="btn btn-sm btn-link text-danger p-0"
-                                                data-message-delete="everyone" data-message-id="@message.Id"
-                                                title="Delete for everyone" aria-label="Delete message for everyone">
-                                            <i class="bi bi-trash3"></i>
-                                        </button>
-                                    }
+                                    <details class="message-actions-menu">
+                                        <summary title="Message options" aria-label="Message options">⋮</summary>
+                                        <div class="message-actions-dropdown">
+                                            <button type="button" data-message-delete="me" data-message-id="@message.Id">Delete for me</button>
+                                            @if (isMine)
+                                            {
+                                                <button type="button" data-message-delete="everyone" data-message-id="@message.Id">Delete for everyone</button>
+                                            }
+                                        </div>
+                                    </details>
                                 }
 
                             </div>
@@ -368,33 +365,62 @@
         const currentUserId = @currentUserId;
         const chatUserId = @(ViewBag.ChatUserId ?? 0);
 
-        function createMessageDeleteButton(messageId, mode) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "btn btn-sm btn-link text-danger p-0";
-            button.dataset.messageDelete = mode;
-            button.dataset.messageId = messageId;
-            button.title = mode === "everyone" ? "Delete for everyone" : "Delete for me";
-            button.innerHTML = mode === "everyone"
-                ? '<i class="bi bi-trash3"></i>'
-                : '<i class="bi bi-trash"></i>';
-            return button;
+        function createMessageActionsMenu(messageId, isMine, isDeletedForEveryone) {
+            if (isDeletedForEveryone) return null;
+
+            const details = document.createElement("details");
+            details.className = "message-actions-menu";
+
+            const summary = document.createElement("summary");
+            summary.textContent = "⋮";
+            summary.title = "Message options";
+            summary.setAttribute("aria-label", "Message options");
+            details.appendChild(summary);
+
+            const menu = document.createElement("div");
+            menu.className = "message-actions-dropdown";
+
+            const deleteForMe = document.createElement("button");
+            deleteForMe.type = "button";
+            deleteForMe.dataset.messageDelete = "me";
+            deleteForMe.dataset.messageId = messageId;
+            deleteForMe.textContent = "Delete for me";
+            menu.appendChild(deleteForMe);
+
+            if (isMine) {
+                const deleteForEveryone = document.createElement("button");
+                deleteForEveryone.type = "button";
+                deleteForEveryone.dataset.messageDelete = "everyone";
+                deleteForEveryone.dataset.messageId = messageId;
+                deleteForEveryone.textContent = "Delete for everyone";
+                menu.appendChild(deleteForEveryone);
+            }
+
+            details.appendChild(menu);
+            return details;
         }
 
         // HTML Elements
-        const messageContainer =
-            document.getElementById("messageContainer");
+        const messageContainer = document.getElementById("messageContainer");
+
+        // One delegated handler supports Razor-rendered and SignalR messages.
         messageContainer.addEventListener("click", async function (event) {
             const button = event.target.closest("[data-message-delete]");
             if (!button) return;
 
+            event.preventDefault();
+            event.stopPropagation();
+
             const messageId = Number(button.dataset.messageId);
             const forEveryone = button.dataset.messageDelete === "everyone";
+            const messageElement = button.closest(".ch-message-item");
+            if (!messageId || !messageElement) return;
+
             const confirmed = await window.showKChatConfirm({
                 title: forEveryone ? "Delete for everyone?" : "Delete message?",
                 message: forEveryone
-                    ? "This message will be removed from every participant's chat."
-                    : "This message will be removed only from your chat.",
+                    ? "This message and its media will be removed for all participants."
+                    : "This message and its media will be removed only from your chat.",
                 confirmText: "Delete",
                 cancelText: "Cancel"
             });
@@ -405,25 +431,38 @@
                 const token = document.querySelector('#sendMessageForm input[name="__RequestVerificationToken"]')?.value;
                 const response = await fetch('@Url.Action("DeleteMessage", "Chat")', {
                     method: "POST",
-                    headers: {
-                        "Content-Type": "application/x-www-form-urlencoded",
-                        "RequestVerificationToken": token || ""
-                    },
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
                     body: new URLSearchParams({
                         messageId: String(messageId),
                         forEveryone: String(forEveryone),
                         __RequestVerificationToken: token || ""
                     })
                 });
+
                 const result = await response.json();
                 if (!response.ok || !result.success) {
                     throw new Error(result.message || "Message could not be deleted.");
                 }
+
                 if (!forEveryone) {
-                    messageContainer.querySelector('[data-message-id="' + messageId + '"]')?.remove();
+                    messageElement.remove();
+                    if (!messageContainer.querySelector(".ch-message-item")) {
+                        const empty = document.createElement("div");
+                        empty.id = "emptyMessage";
+                        empty.className = "text-center text-muted mt-5";
+                        empty.textContent = "No messages yet. Start chatting!";
+                        messageContainer.appendChild(empty);
+                    }
                 } else {
-                    window.location.reload();
+                    messageElement.querySelectorAll("img, audio, video, a").forEach(function (media) {
+                        media.remove();
+                    });
+                    const body = messageElement.querySelector(".ch-message-content");
+                    if (body) body.textContent = "This message was deleted";
+                    const actions = messageElement.querySelector(".message-actions-menu");
+                    if (actions) actions.remove();
                 }
+
                 if (window.showKChatToast) {
                     window.showKChatToast("Message deleted", result.message, "success");
                 }
@@ -434,22 +473,6 @@
                 button.disabled = false;
             }
         });
-
-
-        messageContainer.addEventListener("click", async function (event) {
-            const button = event.target.closest("[data-message-delete]");
-            if (!button) return;
-
-            const messageId = Number(button.dataset.messageId);
-            const forEveryone = button.dataset.messageDelete === "everyone";
-            const confirmed = await window.showKChatConfirm({
-                title: forEveryone ? "Delete for everyone?" : "Delete message?",
-                message: forEveryone
-                    ? "This message will be removed from every participant's chat."
-                    : "This message will be removed only from your chat.",
-                confirmText: "Delete",
-                cancelText: "Cancel"
-            });
 
         const messageInput =
             document.getElementById("messageInput");
@@ -580,7 +603,7 @@
                 Number(message.senderId) === Number(currentUserId);
 
             messageDiv.className =
-                "d-flex mb-3 " +
+                "d-flex mb-3 ch-message-item " +
                 (isMine
                     ? "justify-content-end"
                     : "justify-content-start");
@@ -614,6 +637,7 @@
             // Message Content
             const content = document.createElement("div");
 
+            content.className = "ch-message-content";
             content.textContent = message.content || "";
 
             if (message.content) {
@@ -724,12 +748,12 @@
             }
 
 
-            if (!message.isDeletedForEveryone) {
-                footer.appendChild(createMessageDeleteButton(message.id, "me"));
-                if (isMine) {
-                    footer.appendChild(createMessageDeleteButton(message.id, "everyone"));
-                }
-            }
+            const actionsMenu = createMessageActionsMenu(
+                message.id,
+                isMine,
+                Boolean(message.isDeletedForEveryone)
+            );
+            if (actionsMenu) footer.appendChild(actionsMenu);
 
             messageBox.appendChild(footer);
 
@@ -778,11 +802,23 @@
 
         connection.on("MessageDeleted", function (messageId, forEveryone, deletedBy, deletedConversationId) {
             if (Number(deletedConversationId) !== Number(conversationId)) return;
+
+            const messageElement = messageContainer.querySelector(
+                '.ch-message-item[data-message-id="' + Number(messageId) + '"]'
+            );
+            if (!messageElement) return;
+
             if (forEveryone) {
-                window.location.reload();
-                return;
+                messageElement.querySelectorAll("img, audio, video, a").forEach(function (media) {
+                    media.remove();
+                });
+                const body = messageElement.querySelector(".ch-message-content");
+                if (body) body.textContent = "This message was deleted";
+                const actions = messageElement.querySelector(".message-actions-menu");
+                if (actions) actions.remove();
+            } else if (Number(deletedBy) === Number(currentUserId)) {
+                messageElement.remove();
             }
-            messageContainer.querySelector('[data-message-id="' + Number(messageId) + '"]')?.remove();
         });
 
 
