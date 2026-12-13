@@ -167,9 +167,7 @@ namespace ConnectHub.Infrastructure.Services
             int conversationId,
             int userId)
         {
-            bool isParticipant = await IsParticipantAsync(
-                conversationId, userId);
-
+            bool isParticipant = await IsParticipantAsync(conversationId, userId);
             if (!isParticipant)
                 return new List<MessageResponse>();
 
@@ -200,12 +198,59 @@ namespace ConnectHub.Infrastructure.Services
                         FileSizeBytes = a.FileSizeBytes,
                         Url = "/Chat/DownloadAttachment/" + a.Id
                     }).ToList(),
-
-                    // Read receipt timestamps
                     DeliveredAt = x.DeliveredAt,
-                    ReadAt = x.ReadAt
+                    ReadAt = x.ReadAt,
+                    ReplyToMessageId = x.ReplyToMessageId,
+                    ReplyToContent = x.ReplyToMessage == null
+                        ? null
+                        : (x.ReplyToMessage.IsDeletedForEveryone
+                            ? "This message was deleted"
+                            : x.ReplyToMessage.Content),
+                    ForwardedFromMessageId = x.ForwardedFromMessageId,
+                    ForwardedFromSenderName = x.ForwardedFromMessage == null
+                        ? null
+                        : x.ForwardedFromMessage.Sender.FullName,
+                    IsEdited = x.EditedAt.HasValue
                 })
                 .ToListAsync();
+
+            if (messages.Count == 0)
+                return messages;
+
+            var messageIds = messages.Select(x => x.Id).ToList();
+
+            var reactionRows = await _context.MessageReactions
+                .AsNoTracking()
+                .Where(x => messageIds.Contains(x.MessageId))
+                .Select(x => new { x.MessageId, x.UserId, x.Emoji })
+                .ToListAsync();
+
+            var reactionsByMessage = reactionRows
+                .GroupBy(x => x.MessageId)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.GroupBy(x => x.Emoji)
+                        .Select(emojiGroup => new MessageReactionResponse
+                        {
+                            Emoji = emojiGroup.Key,
+                            Count = emojiGroup.Count(),
+                            ReactedByCurrentUser = emojiGroup.Any(x => x.UserId == userId)
+                        })
+                        .ToList());
+
+            var starredMessageIds = await _context.StarredMessages
+                .AsNoTracking()
+                .Where(x => x.UserId == userId && messageIds.Contains(x.MessageId))
+                .Select(x => x.MessageId)
+                .ToListAsync();
+
+            foreach (var message in messages)
+            {
+                if (reactionsByMessage.TryGetValue(message.Id, out var reactions))
+                    message.Reactions = reactions;
+
+                message.IsStarred = starredMessageIds.Contains(message.Id);
+            }
 
             return messages;
         }
