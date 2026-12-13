@@ -56,9 +56,9 @@ namespace ConnectHub.Infrastructure.Services
                             .FirstOrDefault(),
 
                     LastMessage = x.Conversation.Messages
-                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
+                        .Where(m => (x.DeletedAt == null || m.SentAt > x.DeletedAt.Value) && !m.UserDeletions.Any(d => d.UserId == userId))
                         .OrderByDescending(m => m.SentAt)
-                        .Select(m => m.Content)
+                        .Select(m => m.IsDeletedForEveryone ? "This message was deleted" : m.Content)
                         .FirstOrDefault(),
 
                     LastMessageAt = x.Conversation.Messages
@@ -94,8 +94,9 @@ namespace ConnectHub.Infrastructure.Services
                     // Count only incoming messages that have not been read.
                     // Delivered messages remain unread until the conversation is opened.
                     UnreadCount = x.Conversation.Messages
-                        .Count(m => m.SenderId != userId && m.ReadAt == null &&
-                            (x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)),
+                        .Count(m => m.SenderId != userId && m.ReadAt == null && !m.IsDeletedForEveryone &&
+                            (x.DeletedAt == null || m.SentAt > x.DeletedAt.Value) &&
+                            !m.UserDeletions.Any(d => d.UserId == userId)),
 
                     LastSeenAt = x.Conversation.IsGroup
                         ? null
