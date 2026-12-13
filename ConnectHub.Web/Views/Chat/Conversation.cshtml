@@ -642,6 +642,57 @@
             }
         }
 
+        function openKChatMediaCache() {
+            return new Promise(function (resolve, reject) {
+                const request = indexedDB.open("KChatMediaCache", 1);
+                request.onupgradeneeded = function () {
+                    const db = request.result;
+                    if (!db.objectStoreNames.contains("attachments")) {
+                        db.createObjectStore("attachments", { keyPath: "url" });
+                    }
+                };
+                request.onsuccess = function () { resolve(request.result); };
+                request.onerror = function () { reject(request.error); };
+            });
+        }
+
+        async function cacheDownloadedAttachment(url, blob) {
+            const db = await openKChatMediaCache();
+            return new Promise(function (resolve, reject) {
+                const transaction = db.transaction("attachments", "readwrite");
+                transaction.objectStore("attachments").put({ url: url, blob: blob });
+                transaction.oncomplete = function () { db.close(); resolve(); };
+                transaction.onerror = function () { db.close(); reject(transaction.error); };
+            });
+        }
+
+        async function restoreDownloadedAttachments() {
+            let db;
+            try {
+                db = await openKChatMediaCache();
+                const records = await new Promise(function (resolve, reject) {
+                    const transaction = db.transaction("attachments", "readonly");
+                    const request = transaction.objectStore("attachments").getAll();
+                    request.onsuccess = function () { resolve(request.result || []); };
+                    request.onerror = function () { reject(request.error); };
+                });
+
+                records.forEach(function (record) {
+                    const card = Array.from(document.querySelectorAll(".kchat-attachment"))
+                        .find(function (item) { return item.dataset.attachmentUrl === record.url; });
+                    if (card && record.blob) {
+                        showDownloadedAttachment(card, URL.createObjectURL(record.blob));
+                    }
+                });
+            } catch (error) {
+                console.warn("Could not restore local KChat media cache:", error);
+            } finally {
+                if (db) db.close();
+            }
+        }
+
+        restoreDownloadedAttachments();
+
         messageContainer.addEventListener("click", async function (event) {
             const button = event.target.closest(".kchat-download-attachment");
             if (!button) return;
@@ -659,6 +710,9 @@
                 if (!response.ok) throw new Error("Download failed (" + response.status + ").");
 
                 const blob = await response.blob();
+                // Keep a local browser copy on this device so it can be previewed
+                // again after refreshing the conversation.
+                await cacheDownloadedAttachment(card.dataset.attachmentUrl, blob);
                 const localUrl = URL.createObjectURL(blob);
 
                 // Save a copy to this device's Downloads folder as well.
