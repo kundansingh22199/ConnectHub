@@ -37,7 +37,7 @@
                     var preview = string.IsNullOrWhiteSpace(chat.LastMessage)
                         ? (chat.LastMessageAttachmentType == "Image" ? "📷 Photo" : chat.LastMessageAttachmentType == "Video" ? "🎥 Video" : chat.LastMessageAttachmentType == "Audio" ? "🎵 Audio" : chat.LastMessageAttachmentType == "Document" ? "📎 Document" : "Start a conversation")
                         : chat.LastMessage;
-                    <div class="ch-chat-row" data-chat-row="@chat.Id">
+                    <div class="ch-chat-row" data-chat-row="@chat.Id" data-conversation-id="@chat.Id" data-other-user-id="@chat.OtherUserId" data-last-sender-id="@chat.LastMessageSenderId" data-unread-count="@chat.UnreadCount">
                     <a href="/Chat/Conversation" onclick="window.openKChatConversation(@chat.Id); return false;" class="ch-conversation-item"
                        data-conversation-id="@chat.Id" data-other-user-id="@chat.OtherUserId" data-last-sender-id="@chat.LastMessageSenderId" data-unread-count="@chat.UnreadCount">
                         @if (!string.IsNullOrWhiteSpace(chat.ProfileImageUrl)) { <img src="@chat.ProfileImageUrl" alt="@chat.DisplayName" class="ch-avatar-image" /> }
@@ -109,6 +109,9 @@ function makeItem(message) {
     row.className = "ch-chat-row";
     row.dataset.chatRow = message.conversationId;
     row.dataset.conversationId = message.conversationId;
+    row.dataset.otherUserId = message.senderId;
+    row.dataset.lastSenderId = message.senderId;
+    row.dataset.unreadCount = "0";
     const item = document.createElement("a");
     item.className = "ch-conversation-item";
     item.dataset.conversationId = message.conversationId;
