@@ -32,5 +32,21 @@ namespace ConnectHub.Application.DTOs
         public DateTime? ReadAt { get; set; }
 
         public List<AttachmentResponse> Attachments { get; set; } = new();
+        public int? ReplyToMessageId { get; set; }
+        public string? ReplyToContent { get; set; }
+        public int? ForwardedFromMessageId { get; set; }
+        public string? ForwardedFromSenderName { get; set; }
+        public bool IsEdited { get; set; }
+        public List<MessageReactionResponse> Reactions { get; set; } = new();
+    }
+}
+
+namespace ConnectHub.Application.DTOs
+{
+    public class MessageReactionResponse
+    {
+        public string Emoji { get; set; } = string.Empty;
+        public int Count { get; set; }
+        public bool ReactedByCurrentUser { get; set; }
     }
 }

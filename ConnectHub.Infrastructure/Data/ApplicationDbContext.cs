@@ -22,6 +22,8 @@ namespace ConnectHub.Infrastructure.Data
         public DbSet<Message> Messages { get; set; }
         public DbSet<MessageAttachment> MessageAttachments { get; set; }
         public DbSet<MessageDeletion> MessageDeletions { get; set; }
+        public DbSet<MessageReaction> MessageReactions { get; set; }
+        public DbSet<StarredMessage> StarredMessages { get; set; }
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
@@ -121,6 +123,11 @@ namespace ConnectHub.Infrastructure.Data
                       .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasIndex(x => new { x.ConversationId, x.SentAt });
+                entity.HasOne(x => x.ReplyToMessage).WithMany()
+                    .HasForeignKey(x => x.ReplyToMessageId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(x => x.ForwardedFromMessage).WithMany()
+                    .HasForeignKey(x => x.ForwardedFromMessageId).OnDelete(DeleteBehavior.Restrict);
+                entity.Property(x => x.EditedAt).IsRequired(false);
             });
 
             modelBuilder.Entity<MessageDeletion>(entity =>
@@ -133,6 +140,27 @@ namespace ConnectHub.Infrastructure.Data
                     .HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Cascade);
                 entity.HasOne(x => x.User).WithMany()
                     .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<MessageReaction>(entity =>
+            {
+                entity.ToTable("MessageReactions");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.Emoji).IsRequired().HasMaxLength(16);
+                entity.Property(x => x.CreatedAt).IsRequired();
+                entity.HasIndex(x => new { x.MessageId, x.UserId, x.Emoji }).IsUnique();
+                entity.HasOne(x => x.Message).WithMany(x => x.Reactions).HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<StarredMessage>(entity =>
+            {
+                entity.ToTable("StarredMessages");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.StarredAt).IsRequired();
+                entity.HasIndex(x => new { x.MessageId, x.UserId }).IsUnique();
+                entity.HasOne(x => x.Message).WithMany(x => x.StarredByUsers).HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             });
 
             // Message attachment configuration

@@ -16,6 +16,10 @@ namespace ConnectHub.Application.Interfaces
         Task<bool> DeleteChatAsync(int conversationId, int userId);
 
         Task<bool> DeleteMessageAsync(int messageId, int userId, bool forEveryone);
+        Task<bool> EditMessageAsync(int messageId, int userId, string content);
+        Task<MessageResponse?> ForwardMessageAsync(int messageId, int targetConversationId, int userId);
+        Task<List<MessageReactionResponse>?> ToggleReactionAsync(int messageId, int userId, string emoji);
+        Task<bool> ToggleStarredMessageAsync(int messageId, int userId);
 
         // Get messages of a particular conversation
         Task<List<MessageResponse>> GetMessagesAsync(

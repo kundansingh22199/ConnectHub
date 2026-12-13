@@ -58,6 +58,32 @@ namespace ConnectHub.Domain.Entities
         public bool IsDeletedForEveryone { get; set; } = false;
         public DateTime? DeletedForEveryoneAt { get; set; }
         public ICollection<MessageDeletion> UserDeletions { get; set; } = new List<MessageDeletion>();
+        public int? ReplyToMessageId { get; set; }
+        public Message? ReplyToMessage { get; set; }
+        public int? ForwardedFromMessageId { get; set; }
+        public Message? ForwardedFromMessage { get; set; }
+        public DateTime? EditedAt { get; set; }
+        public ICollection<MessageReaction> Reactions { get; set; } = new List<MessageReaction>();
+        public ICollection<StarredMessage> StarredByUsers { get; set; } = new List<StarredMessage>();
+    }
+    public class MessageReaction
+    {
+        public int Id { get; set; }
+        public int MessageId { get; set; }
+        public int UserId { get; set; }
+        public string Emoji { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public Message Message { get; set; } = null!;
+        public User User { get; set; } = null!;
+    }
+    public class StarredMessage
+    {
+        public int Id { get; set; }
+        public int MessageId { get; set; }
+        public int UserId { get; set; }
+        public DateTime StarredAt { get; set; } = DateTime.UtcNow;
+        public Message Message { get; set; } = null!;
+        public User User { get; set; } = null!;
     }
     public class MessageDeletion
     {
