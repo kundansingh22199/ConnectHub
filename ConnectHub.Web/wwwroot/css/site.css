@@ -752,3 +752,133 @@ body {
         overflow-wrap: anywhere;
     }
 }
+
+
+/* Mobile chat-list delete control: keep it visible within each row. */
+.ch-chat-list-page,
+.ch-chat-list-page .ch-list-panel,
+.ch-chat-list-page .ch-conversation-list {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ch-chat-list-page .ch-list-panel {
+    overflow: hidden;
+}
+
+.ch-chat-list-page .ch-chat-row {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    gap: 4px;
+}
+
+.ch-chat-list-page .ch-chat-row > .ch-conversation-item {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.ch-chat-list-page .ch-conversation-meta {
+    flex: 0 0 auto;
+    min-width: 0;
+    gap: 6px;
+}
+
+.ch-chat-list-page .ch-delete-chat-btn {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 40px;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    color: #c34b50;
+    background: #fff3f3;
+    border: 1px solid #f5dada;
+    border-radius: 11px;
+    opacity: 1;
+    visibility: visible;
+}
+
+.ch-chat-list-page .ch-delete-chat-btn:hover,
+.ch-chat-list-page .ch-delete-chat-btn:focus-visible {
+    color: #fff;
+    background: #c94343;
+    border-color: #c94343;
+}
+
+@media (max-width: 575.98px) {
+    .ch-chat-list-page {
+        width: calc(100% - 20px);
+    }
+
+    .ch-chat-list-page .ch-conversation-list {
+        padding: 6px 8px;
+        overflow-x: hidden;
+    }
+
+    .ch-chat-list-page .ch-chat-row {
+        align-items: center;
+        gap: 3px;
+    }
+
+    .ch-chat-list-page .ch-conversation-item {
+        gap: 8px;
+        padding: 12px 3px;
+    }
+
+    .ch-chat-list-page .ch-avatar-image,
+    .ch-chat-list-page .ch-avatar-fallback {
+        width: 42px;
+        height: 42px;
+        flex-basis: 42px;
+    }
+
+    .ch-chat-list-page .ch-conversation-copy {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .ch-chat-list-page .ch-conversation-meta {
+        gap: 4px;
+        font-size: .68rem;
+    }
+
+    .ch-chat-list-page .ch-conversation-meta [data-last-time] {
+        max-width: 52px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .ch-chat-list-page .ch-delete-chat-btn {
+        flex-basis: 36px;
+        width: 36px;
+        min-width: 36px;
+        height: 36px;
+    }
+
+    .kchat-dialog-backdrop {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        min-width: 0;
+        box-sizing: border-box;
+        padding: 16px;
+        place-items: center;
+    }
+
+    .kchat-dialog {
+        width: 100%;
+        max-width: 420px;
+        min-width: 0;
+        box-sizing: border-box;
+        margin: 0 auto;
+    }
+
+    .kchat-dialog-actions {
+        flex-wrap: wrap;
+    }
+}
