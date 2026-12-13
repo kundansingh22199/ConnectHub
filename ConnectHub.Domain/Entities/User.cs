@@ -55,5 +55,17 @@ namespace ConnectHub.Domain.Entities
         public Conversation Conversation { get; set; } = null!;
         public User Sender { get; set; } = null!;
         public ICollection<MessageAttachment> Attachments { get; set; } = new List<MessageAttachment>();
+        public bool IsDeletedForEveryone { get; set; } = false;
+        public DateTime? DeletedForEveryoneAt { get; set; }
+        public ICollection<MessageDeletion> UserDeletions { get; set; } = new List<MessageDeletion>();
+    }
+    public class MessageDeletion
+    {
+        public int Id { get; set; }
+        public int MessageId { get; set; }
+        public int UserId { get; set; }
+        public DateTime DeletedAt { get; set; } = DateTime.UtcNow;
+        public Message Message { get; set; } = null!;
+        public User User { get; set; } = null!;
     }
 }
