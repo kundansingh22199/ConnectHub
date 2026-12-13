@@ -21,6 +21,7 @@ namespace ConnectHub.Infrastructure.Data
 
         public DbSet<Message> Messages { get; set; }
         public DbSet<MessageAttachment> MessageAttachments { get; set; }
+        public DbSet<MessageDeletion> MessageDeletions { get; set; }
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
@@ -106,6 +107,9 @@ namespace ConnectHub.Infrastructure.Data
                 entity.Property(x => x.SentAt)
                       .IsRequired();
 
+                entity.Property(x => x.IsDeletedForEveryone).HasDefaultValue(false);
+                entity.Property(x => x.DeletedForEveryoneAt).IsRequired(false);
+
                 entity.HasOne(x => x.Conversation)
                       .WithMany(x => x.Messages)
                       .HasForeignKey(x => x.ConversationId)
@@ -117,6 +121,18 @@ namespace ConnectHub.Infrastructure.Data
                       .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasIndex(x => new { x.ConversationId, x.SentAt });
+            });
+
+            modelBuilder.Entity<MessageDeletion>(entity =>
+            {
+                entity.ToTable("MessageDeletions");
+                entity.HasKey(x => x.Id);
+                entity.HasIndex(x => new { x.MessageId, x.UserId }).IsUnique();
+                entity.Property(x => x.DeletedAt).IsRequired();
+                entity.HasOne(x => x.Message).WithMany(x => x.UserDeletions)
+                    .HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne(x => x.User).WithMany()
+                    .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             });
 
             // Message attachment configuration
