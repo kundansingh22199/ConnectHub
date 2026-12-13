@@ -22,7 +22,7 @@ namespace ConnectHub.Infrastructure.Services
         {
             var conversations = await _context.ConversationParticipants
                 .Where(x => x.UserId == userId &&
-                    (x.DeletedAt == null || x.Conversation.Messages.Any(m => m.SentAt > x.DeletedAt.Value)))
+                    (!x.IsHidden || (x.DeletedAt != null && x.Conversation.Messages.Any(m => m.SentAt > x.DeletedAt.Value))))
                 .Select(x => new ConversationResponse
                 {
                     Id = x.Conversation.Id,
@@ -265,7 +265,7 @@ namespace ConnectHub.Infrastructure.Services
             if (!currentUserExists || !otherUserExists)
                 return 0;
 
-            var existingConversationId =
+            var existingParticipant =
                 await _context.ConversationParticipants
                     .Where(x =>
                         x.UserId == currentUserId &&
@@ -273,11 +273,15 @@ namespace ConnectHub.Infrastructure.Services
                         x.Conversation.Participants.Count() == 2 &&
                         x.Conversation.Participants.Any(
                             p => p.UserId == otherUserId))
-                    .Select(x => x.ConversationId)
                     .FirstOrDefaultAsync();
 
-            if (existingConversationId > 0)
-                return existingConversationId;
+            if (existingParticipant != null)
+            {
+                // Starting a chat again unhides it, but DeletedAt still hides old history.
+                existingParticipant.IsHidden = false;
+                await _context.SaveChangesAsync();
+                return existingParticipant.ConversationId;
+            }
 
             var conversation = new Conversation
             {
