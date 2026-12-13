@@ -181,39 +181,23 @@
                             {
                                 foreach (var attachment in message.Attachments)
                                 {
-                                    <div class="mb-2">
-                                        @if (attachment.AttachmentType == "Image")
-                                        {
-                                            <a href="@attachment.Url" target="_blank" rel="noopener">
-                                                <img src="@attachment.Url"
-                                                     alt="@attachment.OriginalFileName"
-                                                     class="img-fluid rounded"
-                                                     style="max-width:250px;max-height:220px;" />
-                                            </a>
-                                        }
-                                        else if (attachment.AttachmentType == "Audio")
-                                        {
-                                            <audio controls preload="metadata" style="max-width:250px;">
-                                                <source src="@attachment.Url" type="@attachment.ContentType" />
-                                                Your browser does not support audio playback.
-                                            </audio>
-                                        }
-                                        else if (attachment.AttachmentType == "Video")
-                                        {
-                                            <video controls preload="metadata"
-                                                   class="img-fluid rounded"
-                                                   style="max-width:280px;max-height:220px;">
-                                                <source src="@attachment.Url" type="@attachment.ContentType" />
-                                                Your browser does not support video playback.
-                                            </video>
-                                        }
-                                        else
-                                        {
-                                            <a href="@attachment.Url" class="btn btn-sm btn-outline-secondary" target="_blank">
-                                                <i class="bi bi-file-earmark"></i>
-                                                @attachment.OriginalFileName
-                                            </a>
-                                        }
+                                    <div class="mb-2 kchat-attachment"
+                                         data-attachment-url="@attachment.Url"
+                                         data-attachment-type="@attachment.AttachmentType"
+                                         data-content-type="@attachment.ContentType"
+                                         data-file-name="@attachment.OriginalFileName"
+                                         data-file-size="@attachment.FileSizeBytes">
+                                        <div class="d-flex align-items-center gap-2 p-2 border rounded-3 bg-white">
+                                            <i class="bi bi-paperclip fs-4"></i>
+                                            <div class="flex-grow-1 overflow-hidden">
+                                                <div class="small fw-semibold text-truncate">@attachment.OriginalFileName</div>
+                                                <small class="text-muted kchat-attachment-size"></small>
+                                            </div>
+                                            <button type="button" class="btn btn-sm btn-primary kchat-download-attachment">
+                                                <i class="bi bi-download"></i> Download
+                                            </button>
+                                        </div>
+                                        <div class="kchat-attachment-preview mt-2"></div>
                                     </div>
                                 }
                             }
@@ -553,6 +537,156 @@
 
         scrollToBottom();
 
+        // Attachments are downloaded separately on each device. Only after the
+        // download completes do we create a local preview for this browser.
+        function formatAttachmentSize(bytes) {
+            const size = Number(bytes) || 0;
+            if (size < 1024) return size + " B";
+            if (size < 1024 * 1024) return (size / 1024).toFixed(1) + " KB";
+            return (size / (1024 * 1024)).toFixed(1) + " MB";
+        }
+
+        function createAttachmentCard(attachment) {
+            const card = document.createElement("div");
+            card.className = "mb-2 kchat-attachment";
+            card.dataset.attachmentUrl = attachment.url || "";
+            card.dataset.attachmentType = attachment.attachmentType || "Document";
+            card.dataset.contentType = attachment.contentType || "application/octet-stream";
+            card.dataset.fileName = attachment.originalFileName || "Shared file";
+            card.dataset.fileSize = attachment.fileSizeBytes || 0;
+
+            const row = document.createElement("div");
+            row.className = "d-flex align-items-center gap-2 p-2 border rounded-3 bg-white";
+
+            const icon = document.createElement("i");
+            icon.className = "bi bi-paperclip fs-4";
+            row.appendChild(icon);
+
+            const details = document.createElement("div");
+            details.className = "flex-grow-1 overflow-hidden";
+
+            const name = document.createElement("div");
+            name.className = "small fw-semibold text-truncate";
+            name.textContent = card.dataset.fileName;
+            details.appendChild(name);
+
+            const size = document.createElement("small");
+            size.className = "text-muted kchat-attachment-size";
+            size.textContent = formatAttachmentSize(card.dataset.fileSize);
+            details.appendChild(size);
+            row.appendChild(details);
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn btn-sm btn-primary kchat-download-attachment";
+            button.innerHTML = '<i class="bi bi-download"></i> Download';
+            row.appendChild(button);
+            card.appendChild(row);
+
+            const preview = document.createElement("div");
+            preview.className = "kchat-attachment-preview mt-2";
+            card.appendChild(preview);
+            return card;
+        }
+
+        function showDownloadedAttachment(card, localUrl) {
+            const type = card.dataset.attachmentType;
+            const name = card.dataset.fileName;
+            const preview = card.querySelector(".kchat-attachment-preview");
+            preview.replaceChildren();
+
+            if (type === "Image") {
+                const imageLink = document.createElement("a");
+                imageLink.href = localUrl;
+                imageLink.target = "_blank";
+                imageLink.rel = "noopener";
+                const image = document.createElement("img");
+                image.src = localUrl;
+                image.alt = name;
+                image.className = "img-fluid rounded";
+                image.style.maxWidth = "250px";
+                image.style.maxHeight = "220px";
+                imageLink.appendChild(image);
+                preview.appendChild(imageLink);
+            } else if (type === "Audio") {
+                const audio = document.createElement("audio");
+                audio.controls = true;
+                audio.preload = "metadata";
+                audio.style.maxWidth = "250px";
+                audio.src = localUrl;
+                preview.appendChild(audio);
+            } else if (type === "Video") {
+                const video = document.createElement("video");
+                video.controls = true;
+                video.preload = "metadata";
+                video.className = "img-fluid rounded";
+                video.style.maxWidth = "280px";
+                video.style.maxHeight = "220px";
+                video.src = localUrl;
+                preview.appendChild(video);
+            } else {
+                const openLink = document.createElement("a");
+                openLink.href = localUrl;
+                openLink.target = "_blank";
+                openLink.rel = "noopener";
+                openLink.className = "btn btn-sm btn-outline-secondary";
+                openLink.innerHTML = '<i class="bi bi-folder2-open"></i> Open ' + name.replace(/[&<>"']/g, "");
+                preview.appendChild(openLink);
+            }
+
+            const button = card.querySelector(".kchat-download-attachment");
+            if (button) {
+                button.className = "btn btn-sm btn-success";
+                button.innerHTML = '<i class="bi bi-check2"></i> Downloaded';
+                button.disabled = true;
+            }
+        }
+
+        messageContainer.addEventListener("click", async function (event) {
+            const button = event.target.closest(".kchat-download-attachment");
+            if (!button) return;
+
+            const card = button.closest(".kchat-attachment");
+            if (!card || button.disabled) return;
+
+            button.disabled = true;
+            button.textContent = "Downloading...";
+            try {
+                const response = await fetch(card.dataset.attachmentUrl, {
+                    method: "GET",
+                    credentials: "same-origin"
+                });
+                if (!response.ok) throw new Error("Download failed (" + response.status + ").");
+
+                const blob = await response.blob();
+                const localUrl = URL.createObjectURL(blob);
+
+                // Save a copy to this device's Downloads folder as well.
+                const saveLink = document.createElement("a");
+                saveLink.href = localUrl;
+                saveLink.download = card.dataset.fileName || "download";
+                document.body.appendChild(saveLink);
+                saveLink.click();
+                saveLink.remove();
+
+                showDownloadedAttachment(card, localUrl);
+            } catch (error) {
+                console.error("Attachment download error:", error);
+                button.disabled = false;
+                button.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Retry';
+                if (window.showKChatToast) {
+                    window.showKChatToast("Unable to download this attachment. Please try again.", "error");
+                } else {
+                    alert("Unable to download this attachment. Please try again.");
+                }
+            }
+        });
+
+        document.querySelectorAll(".kchat-attachment-size").forEach(function (element) {
+            const card = element.closest(".kchat-attachment");
+            if (card) element.textContent = formatAttachmentSize(card.dataset.fileSize);
+        });
+
 
         // =====================================
         // CHAT SIGNALR CONNECTION
@@ -660,65 +794,10 @@
                 messageBox.appendChild(content);
             }
 
-            // Render any attachments delivered with this real-time message.
+            // Show only a download card until this device has downloaded the file.
             if (Array.isArray(message.attachments)) {
                 message.attachments.forEach(function (attachment) {
-                    const mediaWrapper = document.createElement("div");
-                    mediaWrapper.className = "mt-2";
-
-                    if (attachment.attachmentType === "Image") {
-                        const imageLink = document.createElement("a");
-                        imageLink.href = attachment.url;
-                        imageLink.target = "_blank";
-                        imageLink.rel = "noopener";
-
-                        const image = document.createElement("img");
-                        image.src = attachment.url;
-                        image.alt = attachment.originalFileName || "Shared image";
-                        image.className = "img-fluid rounded";
-                        image.style.maxWidth = "250px";
-                        image.style.maxHeight = "220px";
-
-                        imageLink.appendChild(image);
-                        mediaWrapper.appendChild(imageLink);
-                    }
-                    else if (attachment.attachmentType === "Audio") {
-                        const audio = document.createElement("audio");
-                        audio.controls = true;
-                        audio.preload = "metadata";
-                        audio.style.maxWidth = "250px";
-
-                        const source = document.createElement("source");
-                        source.src = attachment.url;
-                        source.type = attachment.contentType;
-                        audio.appendChild(source);
-                        mediaWrapper.appendChild(audio);
-                    }
-                    else if (attachment.attachmentType === "Video") {
-                        const video = document.createElement("video");
-                        video.controls = true;
-                        video.preload = "metadata";
-                        video.className = "img-fluid rounded";
-                        video.style.maxWidth = "280px";
-                        video.style.maxHeight = "220px";
-
-                        const source = document.createElement("source");
-                        source.src = attachment.url;
-                        source.type = attachment.contentType;
-                        video.appendChild(source);
-                        mediaWrapper.appendChild(video);
-                    }
-                    else {
-                        const link = document.createElement("a");
-                        link.href = attachment.url;
-                        link.target = "_blank";
-                        link.rel = "noopener";
-                        link.className = "btn btn-sm btn-outline-secondary";
-                        link.textContent = attachment.originalFileName || "Download file";
-                        mediaWrapper.appendChild(link);
-                    }
-
-                    messageBox.appendChild(mediaWrapper);
+                    messageBox.appendChild(createAttachmentCard(attachment));
                 });
             }
 
