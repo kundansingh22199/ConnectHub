@@ -21,7 +21,8 @@ namespace ConnectHub.Infrastructure.Services
             int userId)
         {
             var conversations = await _context.ConversationParticipants
-                .Where(x => x.UserId == userId)
+                .Where(x => x.UserId == userId &&
+                    (x.DeletedAt == null || x.Conversation.Messages.Any(m => m.SentAt > x.DeletedAt.Value)))
                 .Select(x => new ConversationResponse
                 {
                     Id = x.Conversation.Id,
@@ -55,31 +56,37 @@ namespace ConnectHub.Infrastructure.Services
                             .FirstOrDefault(),
 
                     LastMessage = x.Conversation.Messages
+                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
                         .OrderByDescending(m => m.SentAt)
                         .Select(m => m.Content)
                         .FirstOrDefault(),
 
                     LastMessageAt = x.Conversation.Messages
+                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
                         .OrderByDescending(m => m.SentAt)
                         .Select(m => (DateTime?)m.SentAt)
                         .FirstOrDefault(),
 
                     LastMessageSenderId = x.Conversation.Messages
+                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
                         .OrderByDescending(m => m.SentAt)
                         .Select(m => (int?)m.SenderId)
                         .FirstOrDefault(),
 
                     LastMessageDeliveredAt = x.Conversation.Messages
+                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
                         .OrderByDescending(m => m.SentAt)
                         .Select(m => m.DeliveredAt)
                         .FirstOrDefault(),
 
                     LastMessageReadAt = x.Conversation.Messages
+                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
                         .OrderByDescending(m => m.SentAt)
                         .Select(m => m.ReadAt)
                         .FirstOrDefault(),
 
                     LastMessageAttachmentType = x.Conversation.Messages
+                        .Where(m => x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)
                         .OrderByDescending(m => m.SentAt)
                         .Select(m => m.Attachments.Select(a => a.AttachmentType).FirstOrDefault())
                         .FirstOrDefault(),
@@ -87,7 +94,8 @@ namespace ConnectHub.Infrastructure.Services
                     // Count only incoming messages that have not been read.
                     // Delivered messages remain unread until the conversation is opened.
                     UnreadCount = x.Conversation.Messages
-                        .Count(m => m.SenderId != userId && m.ReadAt == null),
+                        .Count(m => m.SenderId != userId && m.ReadAt == null &&
+                            (x.DeletedAt == null || m.SentAt > x.DeletedAt.Value)),
 
                     LastSeenAt = x.Conversation.IsGroup
                         ? null
@@ -115,7 +123,11 @@ namespace ConnectHub.Infrastructure.Services
                 return new List<MessageResponse>();
 
             var messages = await _context.Messages
-                .Where(x => x.ConversationId == conversationId)
+                .Where(x => x.ConversationId == conversationId &&
+                    (x.SentAt > (_context.ConversationParticipants
+                        .Where(p => p.ConversationId == conversationId && p.UserId == userId)
+                        .Select(p => p.DeletedAt)
+                        .FirstOrDefault() ?? DateTime.MinValue)))
                 .OrderBy(x => x.SentAt)
                 .Select(x => new MessageResponse
                 {
