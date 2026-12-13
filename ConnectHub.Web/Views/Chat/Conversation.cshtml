@@ -172,6 +172,21 @@
                                 </small>
                             }
 
+                            @if (message.ForwardedFromMessageId.HasValue)
+
+
+                            {
+
+
+                                <div class="small text-muted fst-italic mb-1"><i class="bi bi-forward"></i> Forwarded@(string.IsNullOrWhiteSpace(message.ForwardedFromSenderName) ? "" : " · " + message.ForwardedFromSenderName)</div>
+
+
+                            }
+
+
+                            
+
+
                             @if (!string.IsNullOrWhiteSpace(message.Content))
                             {
                                 <div class="mb-2 ch-message-content" style="white-space:pre-wrap;">@message.Content</div>
@@ -243,6 +258,7 @@
                                     <details class="message-actions-menu">
                                         <summary title="Message options" aria-label="Message options">⋮</summary>
                                         <div class="message-actions-dropdown">
+                                            <button type="button" data-forward-message="@message.Id">Forward</button>
                                             <button type="button" data-message-delete="me" data-message-id="@message.Id">Delete for me</button>
                                             @if (isMine)
                                             {
@@ -261,6 +277,27 @@
             }
 
         </div>
+
+        <dialog id="forwardMessageDialog" class="border-0 rounded-4 shadow p-0" style="width:min(420px, calc(100% - 2rem));">
+            <form id="forwardMessageForm" class="p-4">
+                <h5 class="mb-3">Forward message</h5>
+                <label for="forwardTargetConversation" class="form-label">Choose chat</label>
+                <select id="forwardTargetConversation" class="form-select" required>
+                    <option value="">Select a conversation</option>
+                    @if (ViewBag.ForwardConversations != null)
+                    {
+                        foreach (var target in ViewBag.ForwardConversations)
+                        {
+                            <option value="@target.Id">@target.DisplayName</option>
+                        }
+                    }
+                </select>
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <button type="button" id="cancelForwardButton" class="btn btn-outline-secondary">Cancel</button>
+                    <button type="submit" id="confirmForwardButton" class="btn btn-primary">Forward</button>
+                </div>
+            </form>
+        </dialog>
 
         <!-- WhatsApp-style unified message and attachment composer -->
         <div class="card-footer bg-white p-3 border-top">
@@ -372,6 +409,12 @@
             deleteForMe.textContent = "Delete for me";
             menu.appendChild(deleteForMe);
 
+            const forwardButton = document.createElement("button");
+            forwardButton.type = "button";
+            forwardButton.dataset.forwardMessage = messageId;
+            forwardButton.textContent = "Forward";
+            menu.appendChild(forwardButton);
+
             if (isMine) {
                 const deleteForEveryone = document.createElement("button");
                 deleteForEveryone.type = "button";
@@ -409,6 +452,62 @@
 
         // HTML Elements
         const messageContainer = document.getElementById("messageContainer");
+
+        const forwardDialog = document.getElementById("forwardMessageDialog");
+        const forwardForm = document.getElementById("forwardMessageForm");
+        const forwardTarget = document.getElementById("forwardTargetConversation");
+        const cancelForwardButton = document.getElementById("cancelForwardButton");
+        const confirmForwardButton = document.getElementById("confirmForwardButton");
+        let messageIdToForward = null;
+
+        messageContainer.addEventListener("click", function (event) {
+            const forwardButton = event.target.closest("[data-forward-message]");
+            if (!forwardButton) return;
+            event.preventDefault();
+            messageIdToForward = Number(forwardButton.dataset.forwardMessage);
+            if (!messageIdToForward) return;
+            if (!forwardTarget || forwardTarget.options.length <= 1) {
+                window.showKChatToast?.("No other chats", "Start another conversation before forwarding.", "info");
+                return;
+            }
+            forwardTarget.value = "";
+            forwardDialog.showModal();
+        });
+
+        cancelForwardButton.addEventListener("click", function () {
+            forwardDialog.close();
+            messageIdToForward = null;
+        });
+
+        forwardForm.addEventListener("submit", async function (event) {
+            event.preventDefault();
+            const targetConversationId = Number(forwardTarget.value);
+            if (!messageIdToForward || !targetConversationId) return;
+            confirmForwardButton.disabled = true;
+            confirmForwardButton.textContent = "Forwarding...";
+            try {
+                const token = document.querySelector('#sendMessageForm input[name="__RequestVerificationToken"]')?.value;
+                const response = await fetch('@Url.Action("ForwardMessage", "Chat")', {
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body: new URLSearchParams({
+                        messageId: String(messageIdToForward),
+                        targetConversationId: String(targetConversationId),
+                        __RequestVerificationToken: token || ""
+                    })
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) throw new Error(result.message || "Message could not be forwarded.");
+                forwardDialog.close();
+                window.showKChatToast?.("Message forwarded", "Message sent to the selected chat.", "success");
+                messageIdToForward = null;
+            } catch (error) {
+                window.showKChatToast?.("Forward failed", error.message, "danger");
+            } finally {
+                confirmForwardButton.disabled = false;
+                confirmForwardButton.textContent = "Forward";
+            }
+        });
 
         // One delegated handler supports Razor-rendered and SignalR messages.
         messageContainer.addEventListener("click", async function (event) {
@@ -902,6 +1001,14 @@
 
             }
 
+
+            // Forwarded message label
+            if (message.forwardedFromMessageId) {
+                const forwardedLabel = document.createElement("div");
+                forwardedLabel.className = "small text-muted fst-italic mb-1";
+                forwardedLabel.textContent = "↪ Forwarded" + (message.forwardedFromSenderName ? " · " + message.forwardedFromSenderName : "");
+                messageBox.appendChild(forwardedLabel);
+            }
 
             // Message Content
             const content = document.createElement("div");
