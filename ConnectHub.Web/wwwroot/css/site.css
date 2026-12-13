@@ -712,3 +712,43 @@ body {
 .message-actions-dropdown button[data-message-delete="everyone"] {
     color: #dc3545;
 }
+
+
+/* Keep the message actions menu inside the mobile viewport. */
+@media (max-width: 767.98px) {
+    #messageContainer {
+        overflow-x: hidden;
+    }
+
+    #messageContainer .ch-message-item {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    #messageContainer .ch-message-item > .p-3 {
+        box-sizing: border-box;
+        min-width: 0;
+        max-width: min(75%, calc(100vw - 32px)) !important;
+        overflow-wrap: anywhere;
+    }
+
+    #messageContainer .message-actions-menu {
+        position: relative;
+        flex: 0 0 auto;
+    }
+
+    #messageContainer .message-actions-dropdown {
+        right: 0;
+        left: auto;
+        box-sizing: border-box;
+        width: max-content;
+        min-width: min(175px, calc(100vw - 32px));
+        max-width: calc(100vw - 24px);
+        white-space: normal;
+    }
+
+    #messageContainer .message-actions-dropdown button {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
