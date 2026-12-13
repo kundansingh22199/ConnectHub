@@ -140,6 +140,7 @@ namespace ConnectHub.Web.Controllers
 
             // Conversation details for chat header
             ViewBag.ConversationId = id;
+            ViewBag.ForwardConversations = conversations.Where(c => c.Id != id).ToList();
             ViewBag.ChatUserName = currentConversation.DisplayName;
             ViewBag.ChatUserId = currentConversation.OtherUserId;
             ViewBag.ChatUserIsOnline = currentConversation.IsOnline;
