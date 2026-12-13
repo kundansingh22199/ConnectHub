@@ -84,6 +84,9 @@ namespace ConnectHub.Infrastructure.Data
 
                 entity.HasIndex(x => new { x.ConversationId, x.UserId })
                       .IsUnique();
+
+                entity.Property(x => x.DeletedAt)
+                      .IsRequired(false);
             });
 
             // Message Configuration
