@@ -352,6 +352,78 @@ namespace ConnectHub.Web.Controllers
             return Ok(new { success = true, forEveryone, message = forEveryone ? "Message deleted for everyone." : "Message deleted for you." });
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EditMessage(int messageId, string content)
+        {
+            int userId = GetCurrentUserId();
+            var message = await _context.Messages.AsNoTracking().FirstOrDefaultAsync(x => x.Id == messageId);
+            if (message == null) return NotFound(new { success = false, message = "Message not found." });
+            if (!await _chatService.IsParticipantAsync(message.ConversationId, userId)) return Forbid();
+            if (message.SenderId != userId) return Forbid();
+
+            bool edited = await _chatService.EditMessageAsync(messageId, userId, content);
+            if (!edited) return BadRequest(new { success = false, message = "Message cannot be edited. Only your text messages from the last 15 minutes can be edited." });
+
+            await _chatHub.Clients.Group($"user_{userId}")
+                .SendAsync("MessageEdited", messageId, content.Trim(), DateTime.UtcNow);
+            var participants = await _context.ConversationParticipants
+                .Where(x => x.ConversationId == message.ConversationId && x.UserId != userId)
+                .Select(x => x.UserId).ToListAsync();
+            foreach (var participantId in participants)
+                await _chatHub.Clients.Group($"user_{participantId}")
+                    .SendAsync("MessageEdited", messageId, content.Trim(), DateTime.UtcNow);
+
+            return Ok(new { success = true, message = "Message updated." });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ForwardMessage(int messageId, int targetConversationId)
+        {
+            int userId = GetCurrentUserId();
+            var forwarded = await _chatService.ForwardMessageAsync(messageId, targetConversationId, userId);
+            if (forwarded == null) return BadRequest(new { success = false, message = "Message could not be forwarded." });
+
+            var participantIds = await _context.ConversationParticipants
+                .Where(x => x.ConversationId == targetConversationId)
+                .Select(x => x.UserId).ToListAsync();
+            foreach (var participantId in participantIds)
+                await _chatHub.Clients.Group($"user_{participantId}").SendAsync("ReceiveMessage", forwarded);
+
+            return Ok(new { success = true, message = "Message forwarded." });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleReaction(int messageId, string emoji)
+        {
+            int userId = GetCurrentUserId();
+            var reactions = await _chatService.ToggleReactionAsync(messageId, userId, emoji);
+            if (reactions == null) return BadRequest(new { success = false, message = "Reaction could not be added." });
+
+            var message = await _context.Messages.AsNoTracking().FirstAsync(x => x.Id == messageId);
+            var participantIds = await _context.ConversationParticipants
+                .Where(x => x.ConversationId == message.ConversationId)
+                .Select(x => x.UserId).ToListAsync();
+            foreach (var participantId in participantIds)
+                await _chatHub.Clients.Group($"user_{participantId}")
+                    .SendAsync("MessageReactionsUpdated", messageId, reactions);
+
+            return Ok(new { success = true, reactions });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleStarredMessage(int messageId)
+        {
+            int userId = GetCurrentUserId();
+            bool changed = await _chatService.ToggleStarredMessageAsync(messageId, userId);
+            if (!changed) return BadRequest(new { success = false, message = "Message could not be starred." });
+            bool isStarred = await _context.StarredMessages.AnyAsync(x => x.MessageId == messageId && x.UserId == userId);
+            return Ok(new { success = true, isStarred });
+        }
+
         // Download only when the current user belongs to the attachment's conversation.
         [HttpGet]
         public async Task<IActionResult> DownloadAttachment(int id)
