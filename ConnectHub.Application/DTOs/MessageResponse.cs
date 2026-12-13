@@ -38,6 +38,7 @@ namespace ConnectHub.Application.DTOs
         public string? ForwardedFromSenderName { get; set; }
         public bool IsEdited { get; set; }
         public List<MessageReactionResponse> Reactions { get; set; } = new();
+        public bool IsStarred { get; set; }
     }
 }
 
