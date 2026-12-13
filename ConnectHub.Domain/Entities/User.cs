@@ -38,6 +38,7 @@ namespace ConnectHub.Domain.Entities
         // Per-user soft delete / clear point. Other participants keep their history.
         // Messages sent after this timestamp make the chat visible again for this user.
         public DateTime? DeletedAt { get; set; }
+        public bool IsHidden { get; set; } = false;
 
         public Conversation Conversation { get; set; } = null!;
         public User User { get; set; } = null!;
