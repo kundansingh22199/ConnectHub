@@ -313,6 +313,45 @@ namespace ConnectHub.Web.Controllers
             return RedirectToAction(nameof(Conversation));
         }
 
+        // Delete a message for the current user or for every participant.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteMessage(int messageId, bool forEveryone = false)
+        {
+            int userId = GetCurrentUserId();
+            var message = await _context.Messages
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == messageId);
+
+            if (message == null)
+                return NotFound(new { success = false, message = "Message not found." });
+
+            if (!await _chatService.IsParticipantAsync(message.ConversationId, userId))
+                return Forbid();
+
+            if (forEveryone && message.SenderId != userId)
+                return Forbid();
+
+            bool deleted = await _chatService.DeleteMessageAsync(messageId, userId, forEveryone);
+            if (!deleted)
+                return BadRequest(new { success = false, message = "Message could not be deleted." });
+
+            var participantIds = await _context.ConversationParticipants
+                .AsNoTracking()
+                .Where(p => p.ConversationId == message.ConversationId)
+                .Select(p => p.UserId)
+                .ToListAsync();
+
+            var recipients = forEveryone ? participantIds : new List<int> { userId };
+            foreach (int participantId in recipients)
+            {
+                await _chatHub.Clients.Group($"user_{participantId}")
+                    .SendAsync("MessageDeleted", messageId, forEveryone, userId, message.ConversationId);
+            }
+
+            return Ok(new { success = true, forEveryone, message = forEveryone ? "Message deleted for everyone." : "Message deleted for you." });
+        }
+
         // Download only when the current user belongs to the attachment's conversation.
         [HttpGet]
         public async Task<IActionResult> DownloadAttachment(int id)
