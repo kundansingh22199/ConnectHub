@@ -12,6 +12,9 @@ namespace ConnectHub.Application.Interfaces
         // Get all conversations of logged-in user
         Task<List<ConversationResponse>> GetConversationsAsync(int userId);
 
+        // Hide/clear a conversation only for the current participant.
+        Task<bool> DeleteChatAsync(int conversationId, int userId);
+
         // Get messages of a particular conversation
         Task<List<MessageResponse>> GetMessagesAsync(
             int conversationId,
