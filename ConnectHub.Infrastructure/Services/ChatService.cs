@@ -365,6 +365,15 @@ namespace ConnectHub.Infrastructure.Services
             await _context.SaveChangesAsync();
 
             var sender = await _context.Users.AsNoTracking().FirstAsync(x => x.Id == userId);
+            // Preserve the first/original sender when a previously forwarded message is forwarded again.
+            int originalMessageId = source.ForwardedFromMessageId ?? source.Id;
+            int originalSenderId = source.ForwardedFromMessageId.HasValue
+                ? await _context.Messages
+                    .Where(x => x.Id == source.ForwardedFromMessageId.Value)
+                    .Select(x => x.SenderId)
+                    .FirstOrDefaultAsync()
+                : source.SenderId;
+
             return new MessageResponse
             {
                 Id = forwarded.Id,
@@ -374,9 +383,9 @@ namespace ConnectHub.Infrastructure.Services
                 SenderImageUrl = sender.ProfileImageUrl,
                 Content = forwarded.Content,
                 SentAt = forwarded.SentAt,
-                ForwardedFromMessageId = source.Id,
-                ForwardedFromSenderName = source.SenderId == userId
-                    ? "You" : await _context.Users.Where(x => x.Id == source.SenderId).Select(x => x.FullName).FirstOrDefaultAsync(),
+                ForwardedFromMessageId = originalMessageId,
+                ForwardedFromSenderName = originalSenderId == userId
+                    ? "You" : await _context.Users.Where(x => x.Id == originalSenderId).Select(x => x.FullName).FirstOrDefaultAsync(),
                 Attachments = forwarded.Attachments.Select(a => new AttachmentResponse
                 {
                     Id = a.Id,
