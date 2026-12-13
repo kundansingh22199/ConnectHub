@@ -253,6 +253,23 @@
                                     </small>
                                 }
 
+                                @if (!message.IsDeletedForEveryone)
+                                {
+                                    <button type="button" class="btn btn-sm btn-link text-danger p-0"
+                                            data-message-delete="me" data-message-id="@message.Id"
+                                            title="Delete for me" aria-label="Delete message for me">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                    @if (isMine)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-link text-danger p-0"
+                                                data-message-delete="everyone" data-message-id="@message.Id"
+                                                title="Delete for everyone" aria-label="Delete message for everyone">
+                                            <i class="bi bi-trash3"></i>
+                                        </button>
+                                    }
+                                }
+
                             </div>
 
                         </div>
@@ -350,6 +367,70 @@
         const conversationId = @ViewBag.ConversationId;
         const currentUserId = @currentUserId;
         const chatUserId = @(ViewBag.ChatUserId ?? 0);
+
+        function createMessageDeleteButton(messageId, mode) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn btn-sm btn-link text-danger p-0";
+            button.dataset.messageDelete = mode;
+            button.dataset.messageId = messageId;
+            button.title = mode === "everyone" ? "Delete for everyone" : "Delete for me";
+            button.innerHTML = mode === "everyone"
+                ? '<i class="bi bi-trash3"></i>'
+                : '<i class="bi bi-trash"></i>';
+            return button;
+        }
+
+        messageContainer.addEventListener("click", async function (event) {
+            const button = event.target.closest("[data-message-delete]");
+            if (!button) return;
+
+            const messageId = Number(button.dataset.messageId);
+            const forEveryone = button.dataset.messageDelete === "everyone";
+            const confirmed = await window.showKChatConfirm({
+                title: forEveryone ? "Delete for everyone?" : "Delete message?",
+                message: forEveryone
+                    ? "This message will be removed from every participant's chat."
+                    : "This message will be removed only from your chat.",
+                confirmText: "Delete",
+                cancelText: "Cancel"
+            });
+            if (!confirmed) return;
+
+            button.disabled = true;
+            try {
+                const token = document.querySelector('#sendMessageForm input[name="__RequestVerificationToken"]')?.value;
+                const response = await fetch('@Url.Action("DeleteMessage", "Chat")', {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/x-www-form-urlencoded",
+                        "RequestVerificationToken": token || ""
+                    },
+                    body: new URLSearchParams({
+                        messageId: String(messageId),
+                        forEveryone: String(forEveryone),
+                        __RequestVerificationToken: token || ""
+                    })
+                });
+                const result = await response.json();
+                if (!response.ok || !result.success) {
+                    throw new Error(result.message || "Message could not be deleted.");
+                }
+                if (!forEveryone) {
+                    messageContainer.querySelector('[data-message-id="' + messageId + '"]')?.remove();
+                } else {
+                    window.location.reload();
+                }
+                if (window.showKChatToast) {
+                    window.showKChatToast("Message deleted", result.message, "success");
+                }
+            } catch (error) {
+                if (window.showKChatToast) {
+                    window.showKChatToast("Delete failed", error.message, "danger");
+                }
+                button.disabled = false;
+            }
+        });
 
         // HTML Elements
         const messageContainer =
@@ -628,6 +709,13 @@
             }
 
 
+            if (!message.isDeletedForEveryone) {
+                footer.appendChild(createMessageDeleteButton(message.id, "me"));
+                if (isMine) {
+                    footer.appendChild(createMessageDeleteButton(message.id, "everyone"));
+                }
+            }
+
             messageBox.appendChild(footer);
 
             messageDiv.appendChild(messageBox);
@@ -670,6 +758,16 @@
 
             }
 
+        });
+
+
+        connection.on("MessageDeleted", function (messageId, forEveryone, deletedBy, deletedConversationId) {
+            if (Number(deletedConversationId) !== Number(conversationId)) return;
+            if (forEveryone) {
+                window.location.reload();
+                return;
+            }
+            messageContainer.querySelector('[data-message-id="' + Number(messageId) + '"]')?.remove();
         });
 
 
