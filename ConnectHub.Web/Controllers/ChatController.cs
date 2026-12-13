@@ -370,6 +370,21 @@ namespace ConnectHub.Web.Controllers
                 attachment.Message.ConversationId, userId))
                 return Forbid();
 
+            // A deleted message or a message hidden by this user must not expose its attachment URL.
+            if (attachment.Message.IsDeletedForEveryone ||
+                await _context.MessageDeletions.AnyAsync(d =>
+                    d.MessageId == attachment.MessageId && d.UserId == userId))
+                return NotFound();
+
+            var participantDeletionAt = await _context.ConversationParticipants
+                .Where(p => p.ConversationId == attachment.Message.ConversationId && p.UserId == userId)
+                .Select(p => p.DeletedAt)
+                .FirstOrDefaultAsync();
+
+            if (participantDeletionAt.HasValue &&
+                attachment.Message.SentAt <= participantDeletionAt.Value)
+                return NotFound();
+
             string storageRoot = Path.GetFullPath(Path.Combine(
                 _environment.ContentRootPath, "App_Data", "ChatUploads"));
             string physicalPath = Path.GetFullPath(Path.Combine(
