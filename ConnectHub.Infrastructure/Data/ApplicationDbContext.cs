@@ -87,6 +87,9 @@ namespace ConnectHub.Infrastructure.Data
 
                 entity.Property(x => x.DeletedAt)
                       .IsRequired(false);
+
+                entity.Property(x => x.IsHidden)
+                      .HasDefaultValue(false);
             });
 
             // Message Configuration
