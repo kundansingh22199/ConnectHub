@@ -15,6 +15,8 @@ namespace ConnectHub.Application.Interfaces
         // Hide/clear a conversation only for the current participant.
         Task<bool> DeleteChatAsync(int conversationId, int userId);
 
+        Task<bool> DeleteMessageAsync(int messageId, int userId, bool forEveryone);
+
         // Get messages of a particular conversation
         Task<List<MessageResponse>> GetMessagesAsync(
             int conversationId,
