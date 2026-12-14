@@ -135,7 +135,12 @@ namespace ConnectHub.Web.Hubs
             int callerId = GetCurrentUserId();
             await ValidateParticipants(conversationId, callerId, receiverId);
 
-            var call = await FindLatestCallAsync(conversationId, callerId, receiverId);
+            var call = await _db.CallLogs
+                .Where(x => x.ConversationId == conversationId &&
+                    ((x.CallerId == callerId && x.ReceiverId == receiverId) ||
+                     (x.CallerId == receiverId && x.ReceiverId == callerId)))
+                .OrderByDescending(x => x.StartedAt)
+                .FirstOrDefaultAsync();
             if (call != null && (call.Status == "Ringing" || call.Status == "Accepted"))
             {
                 // An unanswered outgoing call is shown as "No answer" to caller
