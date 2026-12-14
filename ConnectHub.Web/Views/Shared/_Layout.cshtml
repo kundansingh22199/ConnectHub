@@ -672,6 +672,22 @@
                 sessionStorage.removeItem("connectHubAcceptedCall");
             });
 
+            // Fallback: the persisted call state is broadcast after accept/end/reject.
+            // Stop sound from this event too, so a missed CallEnded event cannot leave
+            // an incoming ringtone or caller ringback running indefinitely.
+            window.callConnection.on("CallHistoryUpdated", function (call) {
+                if (!call || call.status === "Ringing") return;
+                window.stopKChatRingtone();
+                if (window.kchatIncomingSystemNotification) {
+                    window.kchatIncomingSystemNotification.close();
+                    window.kchatIncomingSystemNotification = null;
+                }
+                const incomingNotice = document.getElementById("connectHubIncomingCall");
+                if (incomingNotice) incomingNotice.remove();
+                sessionStorage.removeItem("connectHubPendingCall");
+                sessionStorage.removeItem("connectHubAcceptedCall");
+            });
+
             window.callConnectionReady = window.callConnection.start()
                 .then(() => console.log("Global CallHub Connected"))
                 .catch(error => {
