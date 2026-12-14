@@ -142,6 +142,13 @@ namespace ConnectHub.Web.Controllers
             var messages =
                 await _chatService.GetMessagesAsync(id, userId);
 
+            // Persisted audio/video call events are shown in this conversation's timeline.
+            ViewBag.CallHistory = await _context.CallLogs
+                .AsNoTracking()
+                .Where(x => x.ConversationId == id)
+                .OrderBy(x => x.StartedAt)
+                .ToListAsync();
+
             // Conversation details for chat header
             ViewBag.ConversationId = id;
             ViewBag.ForwardConversations = conversations.Where(c => c.Id != id).ToList();
