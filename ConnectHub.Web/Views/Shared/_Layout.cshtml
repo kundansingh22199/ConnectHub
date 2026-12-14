@@ -100,10 +100,11 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script>
-        // One-time browser gesture unlocks sound and desktop notifications.
+        // Sound and notification preferences are stored per browser/device.
         window.kchatAudioContext = null;
         window.kchatAlertsEnabled = localStorage.getItem("kchatAlertsEnabled") === "true";
         window.kchatRingtoneTimer = null;
+
         window.playKChatNotificationSound = function (kind = "message") {
             if (!window.kchatAlertsEnabled) return;
             try {
@@ -111,29 +112,50 @@
                 if (!AudioContextClass) return;
                 const ctx = window.kchatAudioContext || (window.kchatAudioContext = new AudioContextClass());
                 if (ctx.state !== "running") return;
-                const notes = kind === "message" ? [880] : kind === "video" ? [660, 880] : [520, 660];
-                notes.forEach((frequency, index) => {
-                    const oscillator = ctx.createOscillator(), gain = ctx.createGain();
-                    oscillator.type = "sine";
-                    oscillator.frequency.value = frequency;
-                    gain.gain.setValueAtTime(0.0001, ctx.currentTime + index * 0.13);
-                    gain.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + index * 0.13 + 0.025);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + index * 0.13 + 0.20);
-                    oscillator.connect(gain); gain.connect(ctx.destination);
-                    oscillator.start(ctx.currentTime + index * 0.13);
-                    oscillator.stop(ctx.currentTime + index * 0.13 + 0.22);
+
+                const patterns = {
+                    message: [{ frequencies: [880], duration: 0.13, pause: 0.08 }, { frequencies: [1175], duration: 0.18, pause: 0 }],
+                    voice: [{ frequencies: [440, 480], duration: 0.85, pause: 0.25 }, { frequencies: [440, 480], duration: 0.85, pause: 0.85 }],
+                    video: [{ frequencies: [660, 880], duration: 0.45, pause: 0.12 }, { frequencies: [660, 880], duration: 0.45, pause: 0.12 }, { frequencies: [784, 988], duration: 0.7, pause: 0.55 }],
+                    outgoing: [{ frequencies: [425], duration: 1.0, pause: 2.0 }]
+                };
+                const pattern = patterns[kind] || patterns.message;
+                let offset = 0;
+                pattern.forEach(note => {
+                    note.frequencies.forEach(frequency => {
+                        const oscillator = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        oscillator.type = "sine";
+                        oscillator.frequency.value = frequency;
+                        gain.gain.setValueAtTime(0.0001, ctx.currentTime + offset);
+                        gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + offset + 0.025);
+                        gain.gain.setValueAtTime(0.12, ctx.currentTime + offset + note.duration - 0.035);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + offset + note.duration);
+                        oscillator.connect(gain);
+                        gain.connect(ctx.destination);
+                        oscillator.start(ctx.currentTime + offset);
+                        oscillator.stop(ctx.currentTime + offset + note.duration + 0.02);
+                    });
+                    offset += note.duration + note.pause;
                 });
-            } catch (error) { console.warn("KChat sound unavailable:", error); }
+            } catch (error) {
+                console.warn("KChat sound unavailable:", error);
+            }
         };
+
         window.startKChatRingtone = function (kind = "voice") {
             window.stopKChatRingtone();
+            if (!window.kchatAlertsEnabled) return;
             window.playKChatNotificationSound(kind);
-            window.kchatRingtoneTimer = window.setInterval(() => window.playKChatNotificationSound(kind), 1500);
+            const repeatAfter = kind === "outgoing" ? 3300 : 2800;
+            window.kchatRingtoneTimer = window.setInterval(() => window.playKChatNotificationSound(kind), repeatAfter);
         };
+
         window.stopKChatRingtone = function () {
             if (window.kchatRingtoneTimer) window.clearInterval(window.kchatRingtoneTimer);
             window.kchatRingtoneTimer = null;
         };
+
         function kchatBase64UrlToBytes(value) {
             const padding = "=".repeat((4 - value.length % 4) % 4);
             const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
@@ -184,39 +206,47 @@
             window.kchatEnablePush().catch(error => console.warn("KChat background notifications are not ready:", error));
         }
 
+        const alertSetupComplete = localStorage.getItem("kchatAlertsSetupComplete") === "true";
         const alertSetup = document.createElement("button");
         alertSetup.type = "button";
         alertSetup.id = "kchatEnableAlerts";
         alertSetup.textContent = "Enable sound & notifications";
         alertSetup.style.cssText = "position:fixed;left:18px;bottom:18px;z-index:100000;border:0;border-radius:24px;padding:10px 16px;background:#155e55;color:#fff;box-shadow:0 4px 18px #0003;font-size:13px;";
         alertSetup.addEventListener("click", async function () {
+            alertSetup.disabled = true;
             try {
-                // Request notification permission immediately inside the user's click gesture.
+                // Browser permission must be requested directly from this click.
                 if ("Notification" in window && Notification.permission === "default") {
                     await Notification.requestPermission();
                 }
+
                 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
                 if (AudioContextClass) {
                     window.kchatAudioContext = window.kchatAudioContext || new AudioContextClass();
                     await window.kchatAudioContext.resume();
                 }
-                if ("Notification" in window && Notification.permission === "granted") {
-                    await window.kchatEnablePush();
-                }
+
                 window.kchatAlertsEnabled = true;
                 localStorage.setItem("kchatAlertsEnabled", "true");
+                localStorage.setItem("kchatAlertsSetupComplete", "true");
                 alertSetup.remove();
                 window.playKChatNotificationSound("message");
+
+                // Push setup is optional; a server/configuration issue must not
+                // disable the local message and call sounds or bring this button back.
+                if ("Notification" in window && Notification.permission === "granted") {
+                    window.kchatEnablePush().catch(error => console.warn("KChat push setup failed:", error));
+                }
             } catch (error) {
                 console.error("KChat alert setup failed:", error);
-                alertSetup.textContent = "Click to enable alerts";
+                alertSetup.disabled = false;
+                alertSetup.textContent = "Click to enable sound";
             }
         });
-        if (!window.kchatAlertsEnabled ||
-            ("Notification" in window && Notification.permission === "default")) {
+
+        if (!window.kchatAlertsEnabled && !alertSetupComplete) {
             document.body.appendChild(alertSetup);
         }
-
         window.openKChatConversation = function (conversationId) {
             const form = document.getElementById("openConversationForm");
             if (!form || !Number.isInteger(Number(conversationId)) || Number(conversationId) <= 0) return;
@@ -271,10 +301,13 @@
                 window.chatListConnection.on("ReceiveMessage", async function (message) {
                     console.log("Global Chat Message Received:", message);
                     if (Number(message.senderId) === @User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value) return;
-                    window.playKChatNotificationSound("message");
                     const openConversationId = Number(document.getElementById("currentConversationId")?.value || 0);
-                    if (currentController === "Chat" && currentAction === "Conversation" &&
-                        openConversationId === Number(message.conversationId)) return;
+                    const isCurrentConversation = currentController === "Chat" && currentAction === "Conversation" &&
+                        openConversationId === Number(message.conversationId);
+                    if (!isCurrentConversation) {
+                        window.playKChatNotificationSound("message");
+                    }
+                    if (isCurrentConversation) return;
 
                     let messageToast = document.getElementById("connectHubIncomingMessage");
                     if (!messageToast) {
