@@ -1641,7 +1641,7 @@
     if (value instanceof Date) return value;
     const text = String(value);
     // Treat timezone-less server timestamps as UTC, never as browser-local time.
-    return new Date(/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(text) ? text : text + "Z");
+    return new Date(/[zZ]|[+-]\d{2}:?\\d{2}$/.test(text) ? text : text + "Z");
 }
 
         // CALL VARIABLES
