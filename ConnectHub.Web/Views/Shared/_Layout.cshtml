@@ -100,6 +100,64 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script>
+        // One-time browser gesture unlocks sound and desktop notifications.
+        window.kchatAudioContext = null;
+        window.kchatAlertsEnabled = localStorage.getItem("kchatAlertsEnabled") === "true";
+        window.kchatRingtoneTimer = null;
+        window.playKChatNotificationSound = function (kind = "message") {
+            if (!window.kchatAlertsEnabled) return;
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextClass) return;
+                const ctx = window.kchatAudioContext || (window.kchatAudioContext = new AudioContextClass());
+                if (ctx.state !== "running") return;
+                const notes = kind === "message" ? [880] : kind === "video" ? [660, 880] : [520, 660];
+                notes.forEach((frequency, index) => {
+                    const oscillator = ctx.createOscillator(), gain = ctx.createGain();
+                    oscillator.type = "sine";
+                    oscillator.frequency.value = frequency;
+                    gain.gain.setValueAtTime(0.0001, ctx.currentTime + index * 0.13);
+                    gain.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + index * 0.13 + 0.025);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + index * 0.13 + 0.20);
+                    oscillator.connect(gain); gain.connect(ctx.destination);
+                    oscillator.start(ctx.currentTime + index * 0.13);
+                    oscillator.stop(ctx.currentTime + index * 0.13 + 0.22);
+                });
+            } catch (error) { console.warn("KChat sound unavailable:", error); }
+        };
+        window.startKChatRingtone = function (kind = "voice") {
+            window.stopKChatRingtone();
+            window.playKChatNotificationSound(kind);
+            window.kchatRingtoneTimer = window.setInterval(() => window.playKChatNotificationSound(kind), 1500);
+        };
+        window.stopKChatRingtone = function () {
+            if (window.kchatRingtoneTimer) window.clearInterval(window.kchatRingtoneTimer);
+            window.kchatRingtoneTimer = null;
+        };
+        const alertSetup = document.createElement("button");
+        alertSetup.type = "button";
+        alertSetup.id = "kchatEnableAlerts";
+        alertSetup.textContent = window.kchatAlertsEnabled ? "Alerts enabled" : "Enable sound & notifications";
+        alertSetup.style.cssText = "position:fixed;left:18px;bottom:18px;z-index:100000;border:0;border-radius:24px;padding:10px 16px;background:#155e55;color:#fff;box-shadow:0 4px 18px #0003;font-size:13px;";
+        alertSetup.addEventListener("click", async function () {
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    window.kchatAudioContext = window.kchatAudioContext || new AudioContextClass();
+                    await window.kchatAudioContext.resume();
+                }
+                if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+                window.kchatAlertsEnabled = true;
+                localStorage.setItem("kchatAlertsEnabled", "true");
+                alertSetup.textContent = "Alerts enabled";
+                window.playKChatNotificationSound("message");
+            } catch (error) {
+                console.error("KChat alert setup failed:", error);
+                alertSetup.textContent = "Click to enable alerts";
+            }
+        });
+        document.body.appendChild(alertSetup);
+
         window.openKChatConversation = function (conversationId) {
             const form = document.getElementById("openConversationForm");
             if (!form || !Number.isInteger(Number(conversationId)) || Number(conversationId) <= 0) return;
@@ -133,12 +191,11 @@
                 });
             });
 
-            // Conversation.cshtml and Chat/Index.cshtml manage their own chat connections.
+            // Global notification connection runs on every authenticated page.
             const currentAction = '@ViewContext.RouteData.Values["action"]';
             const currentController = '@ViewContext.RouteData.Values["controller"]';
 
-            if (!(currentController === "Chat" &&
-                  (currentAction === "Conversation" || currentAction === "Index"))) {
+            {
                 window.chatListConnection = new signalR.HubConnectionBuilder()
                     .withUrl("/chatHub")
                     .withAutomaticReconnect()
@@ -147,6 +204,10 @@
                 window.chatListConnection.on("ReceiveMessage", async function (message) {
                     console.log("Global Chat Message Received:", message);
                     if (Number(message.senderId) === @User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value) return;
+                    const openConversationId = Number(document.getElementById("currentConversationId")?.value || 0);
+                    if (currentController === "Chat" && currentAction === "Conversation" &&
+                        openConversationId === Number(message.conversationId)) return;
+                    window.playKChatNotificationSound("message");
 
                     let messageToast = document.getElementById("connectHubIncomingMessage");
                     if (!messageToast) {
@@ -320,6 +381,7 @@
             };
 
             window.callConnection.on("IncomingCall", function (call) {
+                window.startKChatRingtone(call.isVideo ? "video" : "voice");
                 const onConversation = currentController === "Chat" && currentAction === "Conversation";
                 const openConversationId = Number(document.getElementById("currentConversationId")?.value || 0);
                 if (onConversation && openConversationId === Number(call.conversationId)) return;
@@ -344,6 +406,7 @@
                     window.openKChatConversation(call.conversationId);
                 };
                 notice.querySelector(".ch-call-decline").onclick = async function () {
+                    window.stopKChatRingtone();
                     try {
                         await window.callConnection.invoke("RejectCall", call.conversationId, call.callerId);
                         window.showConnectHubNotice("Call declined", "You declined the incoming call.", "info");
@@ -354,7 +417,10 @@
                     sessionStorage.removeItem("connectHubPendingCall");
                     notice.remove();
                 };
-                notice.querySelector(".ch-call-notice-close").onclick = () => notice.remove();
+                notice.querySelector(".ch-call-notice-close").onclick = () => {
+                    window.stopKChatRingtone();
+                    notice.remove();
+                };
                 document.body.appendChild(notice);
                 if ("Notification" in window && Notification.permission === "granted") {
                     new Notification("Incoming " + callType + " call", { body: "Open KChat to answer." });
@@ -362,6 +428,7 @@
             });
 
             window.callConnection.on("CallRejected", function (call) {
+                window.stopKChatRingtone();
                 const onConversation = currentController === "Chat" && currentAction === "Conversation";
                 const openConversationId = Number(document.getElementById("currentConversationId")?.value || 0);
                 if (onConversation && openConversationId === Number(call.conversationId)) return;
@@ -369,6 +436,7 @@
             });
 
             window.callConnection.on("CallEnded", function (call) {
+                window.stopKChatRingtone();
                 const onConversation = currentController === "Chat" && currentAction === "Conversation";
                 const openConversationId = Number(document.getElementById("currentConversationId")?.value || 0);
                 if (onConversation && openConversationId === Number(call.conversationId)) return;
