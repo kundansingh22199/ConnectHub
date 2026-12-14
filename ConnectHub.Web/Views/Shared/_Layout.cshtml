@@ -114,20 +114,27 @@
                 const ctx = window.kchatAudioContext || (window.kchatAudioContext = new AudioContextClass());
                 if (ctx.state !== "running") return;
 
-                // Keep caller ringback and receiver ringtone clearly different, like a normal phone call.
-                // Receiver: two classic incoming telephone ring bursts, then silence.
-                const incomingPhoneRing = [
-                    { frequencies: [440, 480], duration: 0.8, pause: 0.18 },
-                    { frequencies: [440, 480], duration: 0.8, pause: 1.4 }
-                ];
-                // Caller: one longer ringback tone followed by a longer silent gap.
+                // Caller hears a familiar ringback: "tring-tring", followed by silence.
                 const callerRingback = [
-                    { frequencies: [440, 480], duration: 1.5, pause: 3.5 }
+                    { frequencies: [400, 450], duration: 0.48, pause: 0.22 },
+                    { frequencies: [400, 450], duration: 0.48, pause: 1.82 }
+                ];
+                // Receiver hears a distinct mobile-style melodic ringtone, not the caller's ringback.
+                // A browser cannot read the handset's personal ringtone, so this is KChat's own tone.
+                const receiverMobileRing = [
+                    { frequencies: [784], duration: 0.20, pause: 0.04 },
+                    { frequencies: [988], duration: 0.20, pause: 0.04 },
+                    { frequencies: [1175], duration: 0.28, pause: 0.08 },
+                    { frequencies: [988], duration: 0.38, pause: 0.55 },
+                    { frequencies: [784], duration: 0.20, pause: 0.04 },
+                    { frequencies: [988], duration: 0.20, pause: 0.04 },
+                    { frequencies: [1175], duration: 0.28, pause: 0.08 },
+                    { frequencies: [988], duration: 0.38, pause: 0.75 }
                 ];
                 const patterns = {
                     message: [{ frequencies: [880], duration: 0.13, pause: 0.08 }, { frequencies: [1175], duration: 0.18, pause: 0 }],
-                    voice: incomingPhoneRing,
-                    video: incomingPhoneRing,
+                    voice: receiverMobileRing,
+                    video: receiverMobileRing,
                     outgoing: callerRingback
                 };
                 const pattern = patterns[kind] || patterns.message;
@@ -162,7 +169,7 @@
             window.stopKChatRingtone();
             if (!window.kchatAlertsEnabled) return;
             window.playKChatNotificationSound(kind);
-            const repeatAfter = kind === "outgoing" ? 5000 : 3180;
+            const repeatAfter = 3000;
             window.kchatRingtoneTimer = window.setInterval(() => window.playKChatNotificationSound(kind), repeatAfter);
         };
 
@@ -623,8 +630,22 @@
                 }
             });
 
+            // Caller: stop ringback as soon as the receiver accepts.
             window.callConnection.on("CallAccepted", function () {
                 window.stopKChatRingtone();
+            });
+
+            // Receiver: stop the incoming ringtone immediately after accepting.
+            window.callConnection.on("CallAcceptedByReceiver", function () {
+                window.stopKChatRingtone();
+                if (window.kchatIncomingSystemNotification) {
+                    window.kchatIncomingSystemNotification.close();
+                    window.kchatIncomingSystemNotification = null;
+                }
+                const incomingNotice = document.getElementById("connectHubIncomingCall");
+                if (incomingNotice) incomingNotice.remove();
+                sessionStorage.removeItem("connectHubPendingCall");
+                sessionStorage.removeItem("connectHubAcceptedCall");
             });
 
             window.callConnection.on("CallRejected", function (call) {
