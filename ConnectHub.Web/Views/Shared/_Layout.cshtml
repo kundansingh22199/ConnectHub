@@ -113,11 +113,18 @@
                 const ctx = window.kchatAudioContext || (window.kchatAudioContext = new AudioContextClass());
                 if (ctx.state !== "running") return;
 
+                // Use familiar telephone call cadence instead of short synthetic alert beeps.
+                // Incoming calls: classic double-ring, followed by a short silent gap.
+                // Outgoing calls: standard ringback tone cadence.
+                const incomingPhoneRing = [
+                    { frequencies: [440, 480], duration: 0.42, pause: 0.18 },
+                    { frequencies: [440, 480], duration: 0.42, pause: 2.0 }
+                ];
                 const patterns = {
                     message: [{ frequencies: [880], duration: 0.13, pause: 0.08 }, { frequencies: [1175], duration: 0.18, pause: 0 }],
-                    voice: [{ frequencies: [440, 480], duration: 0.85, pause: 0.25 }, { frequencies: [440, 480], duration: 0.85, pause: 0.85 }],
-                    video: [{ frequencies: [660, 880], duration: 0.45, pause: 0.12 }, { frequencies: [660, 880], duration: 0.45, pause: 0.12 }, { frequencies: [784, 988], duration: 0.7, pause: 0.55 }],
-                    outgoing: [{ frequencies: [425], duration: 1.0, pause: 2.0 }]
+                    voice: incomingPhoneRing,
+                    video: incomingPhoneRing,
+                    outgoing: [{ frequencies: [440, 480], duration: 2.0, pause: 4.0 }]
                 };
                 const pattern = patterns[kind] || patterns.message;
                 let offset = 0;
@@ -147,7 +154,7 @@
             window.stopKChatRingtone();
             if (!window.kchatAlertsEnabled) return;
             window.playKChatNotificationSound(kind);
-            const repeatAfter = kind === "outgoing" ? 3300 : 2800;
+            const repeatAfter = kind === "outgoing" ? 6000 : 3020;
             window.kchatRingtoneTimer = window.setInterval(() => window.playKChatNotificationSound(kind), repeatAfter);
         };
 
