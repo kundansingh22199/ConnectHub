@@ -169,10 +169,11 @@ namespace ConnectHub.Infrastructure.Data
                 entity.ToTable("DevicePushSubscriptions");
                 entity.HasKey(x => x.Id);
                 entity.Property(x => x.Endpoint).IsRequired().HasMaxLength(2048);
+                entity.Property(x => x.EndpointHash).IsRequired().HasMaxLength(64);
                 entity.Property(x => x.P256DH).IsRequired().HasMaxLength(500);
                 entity.Property(x => x.Auth).IsRequired().HasMaxLength(500);
                 entity.Property(x => x.CreatedAt).IsRequired();
-                entity.HasIndex(x => x.Endpoint).IsUnique();
+                entity.HasIndex(x => x.EndpointHash).IsUnique();
                 entity.HasIndex(x => x.UserId);
                 entity.HasOne<User>().WithMany()
                     .HasForeignKey(x => x.UserId)
