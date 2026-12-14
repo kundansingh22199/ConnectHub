@@ -1,4 +1,9 @@
 ﻿@model List<ConnectHub.Application.DTOs.MessageResponse>
+@using ConnectHub.Domain.Entities
+
+@{
+    var callHistory = ViewBag.CallHistory as List<CallLog> ?? new List<CallLog>();
+}
 
 @{
     ViewData["Title"] = "Conversation";
@@ -143,7 +148,7 @@
              id="messageContainer"
              style="height:450px;overflow-y:auto;">
 
-            @if (Model == null || !Model.Any())
+            @if ((Model == null || !Model.Any()) && !callHistory.Any())
             {
                 <div class="text-center text-muted mt-5"
                      id="emptyMessage">
@@ -274,6 +279,36 @@
 
                     </div>
                 }
+            }
+
+            @foreach (var call in callHistory)
+            {
+                bool outgoingCall = call.CallerId == currentUserId;
+                bool missedCall = call.Status == "Missed";
+                bool rejectedCall = call.Status == "Rejected";
+                bool completedCall = call.Status == "Completed";
+                var callKind = call.IsVideo ? "Video call" : "Voice call";
+                var callLabel = missedCall
+                    ? (outgoingCall ? "No answer" : "Missed " + callKind.ToLowerInvariant())
+                    : rejectedCall
+                        ? (outgoingCall ? "Call declined" : "You declined the call")
+                        : completedCall
+                            ? (outgoingCall ? "Outgoing " : "Incoming ") + callKind.ToLowerInvariant()
+                            : (outgoingCall ? "Calling " : "Incoming ") + callKind.ToLowerInvariant();
+                var callDuration = call.AcceptedAt.HasValue && call.EndedAt.HasValue
+                    ? (call.EndedAt.Value - call.AcceptedAt.Value).ToString(@"mm\:ss")
+                    : null;
+                <div class="d-flex justify-content-center my-3" data-call-log-id="@call.Id">
+                    <div class="d-flex align-items-center gap-3 px-3 py-2 rounded-3 border bg-white shadow-sm" style="min-width:230px;max-width:90%;">
+                        <span class="rounded-circle d-flex align-items-center justify-content-center @(missedCall ? "bg-danger-subtle text-danger" : "bg-success-subtle text-success")" style="width:38px;height:38px;">
+                            <i class="bi @(call.IsVideo ? "bi-camera-video-fill" : "bi-telephone-fill")"></i>
+                        </span>
+                        <span class="d-flex flex-column">
+                            <strong class="small @(missedCall ? "text-danger" : "text-dark")">@callLabel</strong>
+                            <small class="text-muted">@(call.StartedAt.ToLocalTime().ToString("dd MMM, hh:mm tt"))@(callDuration != null ? " · " + callDuration : "")</small>
+                        </span>
+                    </div>
+                </div>
             }
 
         </div>
