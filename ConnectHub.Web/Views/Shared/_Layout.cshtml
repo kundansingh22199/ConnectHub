@@ -104,6 +104,7 @@
         window.kchatAudioContext = null;
         window.kchatAlertsEnabled = localStorage.getItem("kchatAlertsEnabled") === "true";
         window.kchatRingtoneTimer = null;
+        window.kchatActiveRingtoneOscillators = new Set();
 
         window.playKChatNotificationSound = function (kind = "message") {
             if (!window.kchatAlertsEnabled) return;
@@ -140,6 +141,10 @@
                         gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + offset + note.duration);
                         oscillator.connect(gain);
                         gain.connect(ctx.destination);
+                        if (kind !== "message") {
+                            window.kchatActiveRingtoneOscillators.add(oscillator);
+                            oscillator.onended = () => window.kchatActiveRingtoneOscillators.delete(oscillator);
+                        }
                         oscillator.start(ctx.currentTime + offset);
                         oscillator.stop(ctx.currentTime + offset + note.duration + 0.02);
                     });
@@ -161,6 +166,12 @@
         window.stopKChatRingtone = function () {
             if (window.kchatRingtoneTimer) window.clearInterval(window.kchatRingtoneTimer);
             window.kchatRingtoneTimer = null;
+
+            // Stop any tone that is already playing, not just future repeats.
+            window.kchatActiveRingtoneOscillators.forEach(oscillator => {
+                try { oscillator.stop(); } catch { /* already stopped */ }
+            });
+            window.kchatActiveRingtoneOscillators.clear();
         };
 
         // Browsers suspend WebAudio after a full page navigation until the
@@ -625,7 +636,12 @@
             });
 
             window.callConnection.on("CallEnded", function (call) {
+                // This event is sent to the other participant regardless of who hangs up.
                 window.stopKChatRingtone();
+                if (window.kchatIncomingSystemNotification) {
+                    window.kchatIncomingSystemNotification.close();
+                    window.kchatIncomingSystemNotification = null;
+                }
                 const incomingNotice = document.getElementById("connectHubIncomingCall");
                 if (incomingNotice) incomingNotice.remove();
                 sessionStorage.removeItem("connectHubPendingCall");
