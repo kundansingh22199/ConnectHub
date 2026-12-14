@@ -76,13 +76,13 @@
 </section>
 
 @section Scripts {
-<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
 <script>
 const currentUserId = @currentUserId;
 const list = document.getElementById("conversationList");
 const count = document.getElementById("conversationCount");
 const typingTimers = new Map();
-const connection = new signalR.HubConnectionBuilder().withUrl("/chatHub").withAutomaticReconnect().build();
+const connection = window.chatListConnection;
+if (!connection) throw new Error("KChat global ChatHub connection is unavailable.");
 
 function timeLabel(value) {
     if (!value) return "";
@@ -224,13 +224,9 @@ connection.on("MessagesRead",(readerId,conversationId)=>{
     setUnreadCount(item, 0);
     if (Number(readerId) !== Number(currentUserId) && Number(item.dataset.lastSenderId) === Number(currentUserId)) setTicks(item,"seen");
 });
-async function startConnection(){
-    try { await connection.start(); console.log("Live chat list connected"); }
-    catch(e){ console.error("Chat list connection failed:",e); setTimeout(startConnection,5000); }
-}
-connection.onreconnecting(()=>console.log("Chat list reconnecting"));
-connection.onreconnected(()=>console.log("Chat list reconnected"));
-startConnection();
+// Reuse the single site-wide ChatHub connection created by _Layout.cshtml.
+ // A second connection here caused duplicate ReceiveMessage events and unread counts.
+
 list.addEventListener("click", async event => {
     const button = event.target.closest("[data-delete-chat]");
     if (!button || !list.contains(button)) return;
