@@ -24,6 +24,7 @@ namespace ConnectHub.Infrastructure.Data
         public DbSet<MessageDeletion> MessageDeletions { get; set; }
         public DbSet<MessageReaction> MessageReactions { get; set; }
         public DbSet<StarredMessage> StarredMessages { get; set; }
+        public DbSet<DevicePushSubscription> DevicePushSubscriptions { get; set; }
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
@@ -161,6 +162,21 @@ namespace ConnectHub.Infrastructure.Data
                 entity.HasIndex(x => new { x.MessageId, x.UserId }).IsUnique();
                 entity.HasOne(x => x.Message).WithMany(x => x.StarredByUsers).HasForeignKey(x => x.MessageId).OnDelete(DeleteBehavior.Cascade);
                 entity.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<DevicePushSubscription>(entity =>
+            {
+                entity.ToTable("DevicePushSubscriptions");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.Endpoint).IsRequired().HasMaxLength(2048);
+                entity.Property(x => x.P256DH).IsRequired().HasMaxLength(500);
+                entity.Property(x => x.Auth).IsRequired().HasMaxLength(500);
+                entity.Property(x => x.CreatedAt).IsRequired();
+                entity.HasIndex(x => x.Endpoint).IsUnique();
+                entity.HasIndex(x => x.UserId);
+                entity.HasOne<User>().WithMany()
+                    .HasForeignKey(x => x.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
             });
 
             // Message attachment configuration
