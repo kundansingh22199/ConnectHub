@@ -2236,6 +2236,9 @@
 
             const receiverId = activeCallUserId;
 
+            // Stop local ringback immediately; do not wait for the hub round-trip.
+            window.stopKChatRingtone?.();
+
             try {
 
                 if (
