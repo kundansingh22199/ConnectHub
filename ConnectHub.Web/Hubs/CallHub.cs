@@ -54,6 +54,17 @@ namespace ConnectHub.Web.Hubs
                     callerId,
                     receiverId
                 });
+
+            // Notify the accepting device too, so its incoming ringtone stops
+            // immediately even when the user accepted from another page.
+            await Clients.User(receiverId.ToString()).SendAsync(
+                "CallAcceptedByReceiver",
+                new
+                {
+                    conversationId,
+                    callerId,
+                    receiverId
+                });
         }
 
         // Receiver call reject karega
