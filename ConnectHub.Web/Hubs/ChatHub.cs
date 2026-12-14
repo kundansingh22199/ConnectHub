@@ -120,25 +120,6 @@ namespace ConnectHub.Web.Hubs
             if (message == null)
                 throw new HubException("Message could not be sent.");
 
-            // Send background notifications to every other participant/device.
-            // Push is intentionally independent of SignalR presence: a second device
-            // should still receive a notification when one device is actively connected.
-            var recipientIds = await _db.ConversationParticipants
-                .AsNoTracking()
-                .Where(x => x.ConversationId == conversationId && x.UserId != senderId)
-                .Select(x => x.UserId)
-                .Distinct()
-                .ToListAsync();
-
-            string pushBody = string.IsNullOrWhiteSpace(message.Content)
-                ? "You received a new message."
-                : message.Content.Length > 140 ? message.Content[..140] : message.Content;
-
-            foreach (var recipientId in recipientIds)
-                await _pushNotifications.SendToUserAsync(
-                    recipientId, "New message from " + message.SenderName,
-                    pushBody, conversationId);
-
             // Notify sender's all connected devices/pages
             await Clients.Group(GetUserGroupName(senderId))
                 .SendAsync("ReceiveMessage", message);
@@ -167,6 +148,26 @@ namespace ConnectHub.Web.Hubs
                 await Clients.Group(GetGroupName(conversationId))
                     .SendAsync("ReceiveMessage", message);
             }
+
+            // Send background notifications to every other participant/device.
+            // Push is intentionally independent of SignalR presence: a second device
+            // should still receive a notification when one device is actively connected.
+            var recipientIds = await _db.ConversationParticipants
+                .AsNoTracking()
+                .Where(x => x.ConversationId == conversationId && x.UserId != senderId)
+                .Select(x => x.UserId)
+                .Distinct()
+                .ToListAsync();
+
+            string pushBody = string.IsNullOrWhiteSpace(message.Content)
+                ? "You received a new message."
+                : message.Content.Length > 140 ? message.Content[..140] : message.Content;
+
+            foreach (var recipientId in recipientIds)
+                await _pushNotifications.SendToUserAsync(
+                    recipientId, "New message from " + message.SenderName,
+                    pushBody, conversationId);
+
         }
 
         // Notify other participants that current user is typing
