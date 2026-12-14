@@ -8,6 +8,7 @@ using ConnectHub.Domain.Entities;
 using ConnectHub.Web.Hubs;
 using Microsoft.AspNetCore.SignalR;
 using ConnectHub.Application.DTOs;
+using ConnectHub.Web.Services;
 using System.IO;
 using System.Security.Claims;
 
@@ -20,17 +21,20 @@ namespace ConnectHub.Web.Controllers
         private readonly ApplicationDbContext _context;
         private readonly IWebHostEnvironment _environment;
         private readonly IHubContext<ChatHub> _chatHub;
+        private readonly PushNotificationService _pushNotifications;
 
         public ChatController(
             IChatService chatService,
             ApplicationDbContext context,
             IWebHostEnvironment environment,
-            IHubContext<ChatHub> chatHub)
+            IHubContext<ChatHub> chatHub,
+            PushNotificationService pushNotifications)
         {
             _chatService = chatService;
             _context = context;
             _environment = environment;
             _chatHub = chatHub;
+            _pushNotifications = pushNotifications;
         }
 
         // Chat main page
@@ -298,6 +302,17 @@ namespace ConnectHub.Web.Controllers
                     .SendAsync("ReceiveMessage", realtimeMessage);
             }
 
+            foreach (int recipientId in participantIds.Where(id => id != userId))
+            {
+                string attachmentLabel = fileInfo.Category == "Image" ? "Photo" :
+                    fileInfo.Category == "Video" ? "Video" :
+                    fileInfo.Category == "Audio" ? "Audio" : "Document";
+                await _pushNotifications.SendToUserAsync(
+                    recipientId, "New " + attachmentLabel + " from " + sender.FullName,
+                    safeCaption ?? "You received a " + attachmentLabel.ToLowerInvariant() + ".",
+                    conversationId);
+            }
+
             // AJAX uploads stay on the conversation page; the SignalR event
             // renders the newly uploaded attachment for sender and receiver.
             if (string.Equals(
@@ -390,7 +405,18 @@ namespace ConnectHub.Web.Controllers
                 .Where(x => x.ConversationId == targetConversationId)
                 .Select(x => x.UserId).ToListAsync();
             foreach (var participantId in participantIds)
+            {
                 await _chatHub.Clients.Group($"user_{participantId}").SendAsync("ReceiveMessage", forwarded);
+                if (participantId != userId)
+                {
+                    string preview = string.IsNullOrWhiteSpace(forwarded.Content)
+                        ? "You received a forwarded attachment."
+                        : forwarded.Content.Length > 140 ? forwarded.Content[..140] : forwarded.Content;
+                    await _pushNotifications.SendToUserAsync(
+                        participantId, "Forwarded message from " + forwarded.SenderName,
+                        preview, targetConversationId);
+                }
+            }
 
             return Ok(new { success = true, message = "Message forwarded." });
         }
