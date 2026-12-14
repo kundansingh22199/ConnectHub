@@ -403,6 +403,10 @@
                 notice.querySelector("span").textContent = "Someone is calling you on KChat.";
                 notice.querySelector(".ch-call-accept").onclick = function () {
                     window.stopKChatRingtone();
+                    if (window.kchatIncomingSystemNotification) {
+                        window.kchatIncomingSystemNotification.close();
+                        window.kchatIncomingSystemNotification = null;
+                    }
                     sessionStorage.setItem("connectHubAcceptedCall", String(call.conversationId));
                     window.openKChatConversation(call.conversationId);
                 };
@@ -425,7 +429,11 @@
                 };
                 document.body.appendChild(notice);
                 if ("Notification" in window && Notification.permission === "granted") {
-                    new Notification("Incoming " + callType + " call", { body: "Open KChat to answer." });
+                    if (window.kchatIncomingSystemNotification) window.kchatIncomingSystemNotification.close();
+                    window.kchatIncomingSystemNotification = new Notification("Incoming " + callType + " call", {
+                        body: "Open KChat to answer.",
+                        tag: "kchat-incoming-call"
+                    });
                 }
             });
 
@@ -435,6 +443,10 @@
 
             window.callConnection.on("CallRejected", function (call) {
                 window.stopKChatRingtone();
+                if (window.kchatIncomingSystemNotification) {
+                    window.kchatIncomingSystemNotification.close();
+                    window.kchatIncomingSystemNotification = null;
+                }
                 const incomingNotice = document.getElementById("connectHubIncomingCall");
                 if (incomingNotice) incomingNotice.remove();
                 sessionStorage.removeItem("connectHubPendingCall");
