@@ -301,11 +301,56 @@
                     }
                 });
 
-                window.chatListConnection.start()
+                // Keep one shared ChatHub connection for the whole signed-in site.
+                // Pages must await this helper instead of creating/starting their own hub.
+                window.chatConnectionStartPromise = window.chatListConnection.start()
                     .then(() => console.log("Global ChatHub Connected"))
-                    .catch(error => console.error("Global ChatHub Error:", error));
+                    .catch(error => {
+                        console.error("Global ChatHub Error:", error);
+                        throw error;
+                    });
 
-                window.chatListConnection.onreconnected(() => console.log("Global ChatHub Reconnected"));
+                window.kchatEnsureChatConnection = async function () {
+                    const state = window.chatListConnection.state;
+                    if (state === signalR.HubConnectionState.Connected) return;
+
+                    if (state === signalR.HubConnectionState.Connecting &&
+                        window.chatConnectionStartPromise) {
+                        await window.chatConnectionStartPromise;
+                        return;
+                    }
+
+                    if (state === signalR.HubConnectionState.Disconnected) {
+                        window.chatConnectionStartPromise = window.chatListConnection.start();
+                        try {
+                            await window.chatConnectionStartPromise;
+                        } finally {
+                            window.chatConnectionStartPromise = null;
+                        }
+                        return;
+                    }
+
+                    if (state === signalR.HubConnectionState.Reconnecting) {
+                        await new Promise((resolve, reject) => {
+                            const timeout = window.setTimeout(
+                                () => reject(new Error("Chat connection is still reconnecting.")),
+                                15000
+                            );
+                            window.chatListConnection.onreconnected(() => {
+                                window.clearTimeout(timeout);
+                                resolve();
+                            });
+                            window.chatListConnection.onclose(error => {
+                                window.clearTimeout(timeout);
+                                reject(error || new Error("Chat connection closed."));
+                            });
+                        });
+                    }
+                };
+
+                window.chatListConnection.onreconnected(() => {
+                    console.log("Global ChatHub Reconnected");
+                });
             }
 
             // One CallHub connection for the entire signed-in website.
