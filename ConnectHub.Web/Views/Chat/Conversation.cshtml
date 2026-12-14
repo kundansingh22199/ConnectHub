@@ -910,10 +910,13 @@
         // CHAT SIGNALR CONNECTION
         // =====================================
 
-        const connection = new signalR.HubConnectionBuilder()
-            .withUrl("/chatHub")
-            .withAutomaticReconnect()
-            .build();
+        // Reuse the site-wide ChatHub connection created by _Layout.cshtml.
+        // A second connection on the conversation page caused inconsistent
+        // connection lifecycle and duplicate hub sessions.
+        const connection = window.chatListConnection;
+        if (!connection) {
+            throw new Error("KChat shared ChatHub connection is unavailable.");
+        }
 
 
         // =====================================
@@ -1232,7 +1235,7 @@
 
             try {
 
-                await connection.start();
+                await window.kchatEnsureChatConnection();
 
                 await connection.invoke(
                     "JoinConversation",
@@ -1245,13 +1248,13 @@
 
                 updateSendButtonState();
 
-                console.log("ChatHub Connected");
+                console.log("Shared ChatHub Connected");
 
             }
             catch (error) {
 
                 connectionStatus.textContent =
-                    "Connection failed. Please refresh.";
+                    "Connection unavailable. Reconnecting...";
 
                 sendButton.disabled = true;
 
