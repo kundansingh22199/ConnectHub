@@ -1888,6 +1888,7 @@
                 activeCallUserId = chatUserId;
                 activeCallType = isVideo ? "Video" : "Audio";
 
+                window.startKChatRingtone?.("outgoing");
                 showCallPanel("Calling " + activeCallType + "...");
 
                 audioCallButton.disabled = true;
