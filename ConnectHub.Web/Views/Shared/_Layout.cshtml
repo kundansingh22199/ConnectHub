@@ -169,7 +169,7 @@
             window.stopKChatRingtone();
             if (!window.kchatAlertsEnabled) return;
             window.playKChatNotificationSound(kind);
-            const repeatAfter = 3000;
+            const repeatAfter = kind === "outgoing" ? 3000 : 4200;
             window.kchatRingtoneTimer = window.setInterval(() => window.playKChatNotificationSound(kind), repeatAfter);
         };
 
