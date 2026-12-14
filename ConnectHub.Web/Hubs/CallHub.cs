@@ -155,12 +155,16 @@ namespace ConnectHub.Web.Hubs
 
             await ValidateParticipants(conversationId, callerId, receiverId);
 
-            await Clients.User(receiverId.ToString()).SendAsync(
+            // Notify every active connection of BOTH participants. The caller may
+            // have other tabs/devices playing ringback, and the receiver may be
+            // ringing on a different page. A hang-up must stop sound everywhere.
+            await Clients.Users(new[] { callerId.ToString(), receiverId.ToString() }).SendAsync(
                 "CallEnded",
                 new
                 {
                     conversationId,
-                    callerId
+                    callerId,
+                    receiverId
                 });
         }
 
