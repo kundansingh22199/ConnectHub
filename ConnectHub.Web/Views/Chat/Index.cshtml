@@ -87,7 +87,7 @@ if (!connection) throw new Error("KChat global ChatHub connection is unavailable
 function kchatUtcDate(value) {
     if (!value) return new Date(NaN);
     const text = String(value);
-    return new Date(/[zZ]|[+-]\d{2}:?\\d{2}$/.test(text) ? text : text + "Z");
+    return new Date(/[zZ]|[+-]\d{2}:?\d{2}$/.test(text) ? text : text + "Z");
 }
 function timeLabel(value) {
     if (!value) return "";
