@@ -420,6 +420,7 @@
                 };
                 notice.querySelector(".ch-call-notice-close").onclick = () => {
                     window.stopKChatRingtone();
+                    sessionStorage.removeItem("connectHubPendingCall");
                     notice.remove();
                 };
                 document.body.appendChild(notice);
@@ -434,19 +435,17 @@
 
             window.callConnection.on("CallRejected", function (call) {
                 window.stopKChatRingtone();
-                const onConversation = currentController === "Chat" && currentAction === "Conversation";
-                const openConversationId = Number(document.getElementById("currentConversationId")?.value || 0);
-                if (onConversation && openConversationId === Number(call.conversationId)) return;
-                window.showConnectHubNotice("Call declined", "The other person declined your call.", "danger");
+                const incomingNotice = document.getElementById("connectHubIncomingCall");
+                if (incomingNotice) incomingNotice.remove();
+                sessionStorage.removeItem("connectHubPendingCall");
             });
 
             window.callConnection.on("CallEnded", function (call) {
                 window.stopKChatRingtone();
-                const onConversation = currentController === "Chat" && currentAction === "Conversation";
-                const openConversationId = Number(document.getElementById("currentConversationId")?.value || 0);
-                if (onConversation && openConversationId === Number(call.conversationId)) return;
+                const incomingNotice = document.getElementById("connectHubIncomingCall");
+                if (incomingNotice) incomingNotice.remove();
                 sessionStorage.removeItem("connectHubPendingCall");
-                window.showConnectHubNotice("Call ended", "The other person ended the call.", "info");
+                sessionStorage.removeItem("connectHubAcceptedCall");
             });
 
             window.callConnectionReady = window.callConnection.start()
