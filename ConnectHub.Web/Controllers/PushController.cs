@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using ConnectHub.Domain.Entities;
 using ConnectHub.Infrastructure.Data;
 using Microsoft.AspNetCore.Authorization;
@@ -47,8 +49,11 @@ namespace ConnectHub.Web.Controllers
                 request.Auth.Length > 500)
                 return BadRequest(new { message = "Invalid push subscription." });
 
+            var endpointHash = Convert.ToHexString(
+                SHA256.HashData(Encoding.UTF8.GetBytes(request.Endpoint)));
+
             var saved = await _db.DevicePushSubscriptions
-                .FirstOrDefaultAsync(x => x.Endpoint == request.Endpoint);
+                .FirstOrDefaultAsync(x => x.EndpointHash == endpointHash);
 
             if (saved == null)
             {
@@ -56,6 +61,7 @@ namespace ConnectHub.Web.Controllers
                 {
                     UserId = userId,
                     Endpoint = request.Endpoint,
+                    EndpointHash = endpointHash,
                     P256DH = request.P256DH,
                     Auth = request.Auth
                 };
@@ -64,6 +70,8 @@ namespace ConnectHub.Web.Controllers
             else
             {
                 saved.UserId = userId;
+                saved.Endpoint = request.Endpoint;
+                saved.EndpointHash = endpointHash;
                 saved.P256DH = request.P256DH;
                 saved.Auth = request.Auth;
                 saved.UpdatedAt = DateTime.UtcNow;
