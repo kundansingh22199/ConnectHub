@@ -43,7 +43,7 @@
                         }
                         <span class="ch-person-status" data-user-status="@user.Id">
                             @if (user.IsOnline) { <span class="ch-online-dot">● Online</span> }
-                            else if (user.LastSeenAt.HasValue) { <span>Last seen @user.LastSeenAt.Value.ToLocalTime().ToString("dd MMM, hh:mm tt")</span> }
+                            else if (user.LastSeenAt.HasValue) { <span>Last seen @user.LastSeenAt.Value.ToIndiaTime().ToString("dd MMM, hh:mm tt")</span> }
                             else { <span>Offline</span> }
                         </span>
                     </div>
