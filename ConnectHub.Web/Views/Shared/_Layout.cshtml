@@ -289,10 +289,8 @@
                     };
                     clearTimeout(window.connectHubMessageToastTimer);
                     window.connectHubMessageToastTimer = setTimeout(() => messageToast.remove(), 7000);
-                    if ("Notification" in window && Notification.permission === "granted") {
-                        new Notification("New message from " + senderName, { body: preview });
-                    }
-
+                    // OS-level message notifications are delivered by the service worker
+                    // so each subscribed device gets one background-capable notification.
                     try {
                         await window.chatListConnection.invoke("MarkMessagesAsDelivered", message.conversationId);
                     } catch (error) {
