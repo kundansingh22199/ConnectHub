@@ -25,6 +25,7 @@ namespace ConnectHub.Infrastructure.Data
         public DbSet<MessageReaction> MessageReactions { get; set; }
         public DbSet<StarredMessage> StarredMessages { get; set; }
         public DbSet<DevicePushSubscription> DevicePushSubscriptions { get; set; }
+        public DbSet<CallLog> CallLogs { get; set; }
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
@@ -178,6 +179,21 @@ namespace ConnectHub.Infrastructure.Data
                 entity.HasOne<User>().WithMany()
                     .HasForeignKey(x => x.UserId)
                     .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            modelBuilder.Entity<CallLog>(entity =>
+            {
+                entity.ToTable("CallLogs");
+                entity.HasKey(x => x.Id);
+                entity.Property(x => x.Status).IsRequired().HasMaxLength(20);
+                entity.Property(x => x.StartedAt).IsRequired();
+                entity.HasIndex(x => new { x.ConversationId, x.StartedAt });
+                entity.HasOne<Conversation>().WithMany()
+                    .HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
+                entity.HasOne<User>().WithMany()
+                    .HasForeignKey(x => x.CallerId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne<User>().WithMany()
+                    .HasForeignKey(x => x.ReceiverId).OnDelete(DeleteBehavior.Restrict);
             });
 
             // Message attachment configuration
