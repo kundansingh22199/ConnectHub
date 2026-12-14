@@ -94,4 +94,17 @@ namespace ConnectHub.Domain.Entities
         public Message Message { get; set; } = null!;
         public User User { get; set; } = null!;
     }
+    public class CallLog
+    {
+        public int Id { get; set; }
+        public int ConversationId { get; set; }
+        public int CallerId { get; set; }
+        public int ReceiverId { get; set; }
+        public bool IsVideo { get; set; }
+        // Ringing, Accepted, Rejected, Missed, Completed
+        public string Status { get; set; } = "Ringing";
+        public DateTime StartedAt { get; set; } = DateTime.UtcNow;
+        public DateTime? AcceptedAt { get; set; }
+        public DateTime? EndedAt { get; set; }
+    }
 }
