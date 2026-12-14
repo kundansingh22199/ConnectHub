@@ -1,5 +1,8 @@
 ﻿
 using ConnectHub.Application.Interfaces;
+using ConnectHub.Infrastructure.Data;
+using ConnectHub.Web.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using System.Security.Claims;
@@ -10,10 +13,17 @@ namespace ConnectHub.Web.Hubs
     public class ChatHub : Hub
     {
         private readonly IChatService _chatService;
+        private readonly ApplicationDbContext _db;
+        private readonly PushNotificationService _pushNotifications;
 
-        public ChatHub(IChatService chatService)
+        public ChatHub(
+            IChatService chatService,
+            ApplicationDbContext db,
+            PushNotificationService pushNotifications)
         {
             _chatService = chatService;
+            _db = db;
+            _pushNotifications = pushNotifications;
         }
 
         // Automatically join the logged-in user's personal group
@@ -109,6 +119,25 @@ namespace ConnectHub.Web.Hubs
 
             if (message == null)
                 throw new HubException("Message could not be sent.");
+
+            // Send background notifications to every other participant/device.
+            // Push is intentionally independent of SignalR presence: a second device
+            // should still receive a notification when one device is actively connected.
+            var recipientIds = await _db.ConversationParticipants
+                .AsNoTracking()
+                .Where(x => x.ConversationId == conversationId && x.UserId != senderId)
+                .Select(x => x.UserId)
+                .Distinct()
+                .ToListAsync();
+
+            string pushBody = string.IsNullOrWhiteSpace(message.Content)
+                ? "You received a new message."
+                : message.Content.Length > 140 ? message.Content[..140] : message.Content;
+
+            foreach (var recipientId in recipientIds)
+                await _pushNotifications.SendToUserAsync(
+                    recipientId, "New message from " + message.SenderName,
+                    pushBody, conversationId);
 
             // Notify sender's all connected devices/pages
             await Clients.Group(GetUserGroupName(senderId))
