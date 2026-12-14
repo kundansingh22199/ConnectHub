@@ -48,14 +48,14 @@
                             {
                                 <span class="ch-user-presence" data-user-status="@chat.OtherUserId">
                                     @if (chat.IsOnline) { <span class="ch-online-dot">● Online</span> }
-                                    else if (chat.LastSeenAt.HasValue) { <span>Last seen @chat.LastSeenAt.Value.ToLocalTime().ToString("dd MMM, hh:mm tt")</span> }
+                                    else if (chat.LastSeenAt.HasValue) { <span>Last seen @chat.LastSeenAt.Value.ToIndiaTime().ToString("dd MMM, hh:mm tt")</span> }
                                     else { <span>Offline</span> }
                                 </span>
                             }
                             <span class="ch-last-message" data-last-preview>@(mine ? "You: " : "")@preview</span>
                         </span>
                         <span class="ch-conversation-meta">
-                            <small data-last-time>@(chat.LastMessageAt.HasValue ? chat.LastMessageAt.Value.ToLocalTime().ToString("hh:mm tt") : "")</small>
+                            <small data-last-time>@(chat.LastMessageAt.HasValue ? chat.LastMessageAt.Value.ToIndiaTime().ToString("hh:mm tt") : "")</small>
                             <span class="ch-unread-badge" data-unread-badge style="@(chat.UnreadCount > 0 ? "" : "display:none")">@chat.UnreadCount</span>
                             <small class="ch-list-message-status" data-message-status>
                                 @if (mine)
@@ -84,12 +84,18 @@ const typingTimers = new Map();
 const connection = window.chatListConnection;
 if (!connection) throw new Error("KChat global ChatHub connection is unavailable.");
 
+function kchatUtcDate(value) {
+    if (!value) return new Date(NaN);
+    const text = String(value);
+    return new Date(/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(text) ? text : text + "Z");
+}
 function timeLabel(value) {
     if (!value) return "";
-    const d = new Date(value), now = new Date();
-    return d.toDateString() === now.toDateString()
-        ? d.toLocaleTimeString("en-IN", {hour:"2-digit",minute:"2-digit",hour12:true})
-        : d.toLocaleDateString("en-IN", {day:"2-digit",month:"short"});
+    const d = kchatUtcDate(value), now = new Date();
+    const dateKey = date => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+    return dateKey(d) === dateKey(now)
+        ? d.toLocaleTimeString("en-IN", {timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:true})
+        : d.toLocaleDateString("en-IN", {timeZone:"Asia/Kolkata",day:"2-digit",month:"short"});
 }
 function messagePreview(message) {
     const a = Array.isArray(message.attachments) ? message.attachments[0] : null;
