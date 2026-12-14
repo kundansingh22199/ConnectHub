@@ -134,6 +134,56 @@
             if (window.kchatRingtoneTimer) window.clearInterval(window.kchatRingtoneTimer);
             window.kchatRingtoneTimer = null;
         };
+        function kchatBase64UrlToBytes(value) {
+            const padding = "=".repeat((4 - value.length % 4) % 4);
+            const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+            const raw = atob(base64);
+            return Uint8Array.from(raw, character => character.charCodeAt(0));
+        }
+
+        window.kchatEnablePush = async function () {
+            if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
+                return false;
+            if (Notification.permission !== "granted") return false;
+
+            const registration = await navigator.serviceWorker.register("/service-worker.js");
+            const keyResponse = await fetch("/Push/PublicKey", { credentials: "same-origin" });
+            if (!keyResponse.ok) throw new Error("Push notifications are not configured on the server.");
+            const keyData = await keyResponse.json();
+
+            let subscription = await registration.pushManager.getSubscription();
+            if (!subscription) {
+                subscription = await registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: kchatBase64UrlToBytes(keyData.publicKey)
+                });
+            }
+
+            const token = document.querySelector('#openConversationForm input[name="__RequestVerificationToken"]')?.value;
+            if (!token) throw new Error("Security token is unavailable. Refresh the page and try again.");
+
+            const json = subscription.toJSON();
+            const saveResponse = await fetch("/Push/Subscribe", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json",
+                    "RequestVerificationToken": token
+                },
+                body: JSON.stringify({
+                    endpoint: json.endpoint,
+                    p256dh: json.keys?.p256dh,
+                    auth: json.keys?.auth
+                })
+            });
+            if (!saveResponse.ok) throw new Error("Could not save this device's push subscription.");
+            return true;
+        };
+
+        if ("Notification" in window && Notification.permission === "granted") {
+            window.kchatEnablePush().catch(error => console.warn("KChat background notifications are not ready:", error));
+        }
+
         const alertSetup = document.createElement("button");
         alertSetup.type = "button";
         alertSetup.id = "kchatEnableAlerts";
@@ -147,6 +197,9 @@
                     await window.kchatAudioContext.resume();
                 }
                 if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+                if ("Notification" in window && Notification.permission === "granted") {
+                    await window.kchatEnablePush();
+                }
                 window.kchatAlertsEnabled = true;
                 localStorage.setItem("kchatAlertsEnabled", "true");
                 alertSetup.remove();
@@ -156,7 +209,10 @@
                 alertSetup.textContent = "Click to enable alerts";
             }
         });
-        if (!window.kchatAlertsEnabled) document.body.appendChild(alertSetup);
+        if (!window.kchatAlertsEnabled ||
+            ("Notification" in window && Notification.permission === "default")) {
+            document.body.appendChild(alertSetup);
+        }
 
         window.openKChatConversation = function (conversationId) {
             const form = document.getElementById("openConversationForm");
@@ -164,6 +220,14 @@
             form.querySelector('input[name="conversationId"]').value = Number(conversationId);
             form.submit();
         };
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.addEventListener("message", function (event) {
+                const data = event.data || {};
+                if (data.type === "KCHAT_OPEN_CONVERSATION" && Number(data.conversationId) > 0) {
+                    window.openKChatConversation(Number(data.conversationId));
+                }
+            });
+        }
     </script>
     @if (User.Identity?.IsAuthenticated == true)
     {
