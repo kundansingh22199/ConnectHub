@@ -325,7 +325,7 @@
                         element.innerHTML = '<span class="' + (isChatHeader ? 'text-white' : 'text-success') + '">● Online</span>';
                     } else if (lastSeen) {
                         const rawDate = String(lastSeen);
-                        const date = new Date(/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(rawDate) ? rawDate : rawDate + "Z");
+                        const date = new Date(/[zZ]|[+-]\d{2}:?\\d{2}$/.test(rawDate) ? rawDate : rawDate + "Z");
                         element.innerHTML = '<span class="' + (isChatHeader ? 'text-white-50' : 'text-secondary') + '">● Last seen: ' +
                             date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }) +
                             '</span>';
