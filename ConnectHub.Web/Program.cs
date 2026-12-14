@@ -4,6 +4,7 @@ using ConnectHub.Domain.Entities;
 using ConnectHub.Infrastructure.Data;
 using ConnectHub.Infrastructure.Services;
 using ConnectHub.Web.Hubs;
+using ConnectHub.Web.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +44,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IChatService, ChatService>();
+builder.Services.AddScoped<PushNotificationService>();
 
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
