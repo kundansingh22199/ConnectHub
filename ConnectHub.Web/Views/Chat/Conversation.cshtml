@@ -2214,10 +2214,7 @@
                 return;
             }
 
-            if (window.showConnectHubNotice) {
-                window.showConnectHubNotice("Call declined", "The other person declined your call.", "danger");
-            }
-
+            if (window.stopKChatRingtone) window.stopKChatRingtone();
             hideCallPanel();
         });
 
@@ -2252,6 +2249,7 @@
             }
             finally {
 
+                if (window.stopKChatRingtone) window.stopKChatRingtone();
                 hideCallPanel();
             }
         });
@@ -2267,10 +2265,7 @@
                 return;
             }
 
-            if (window.showConnectHubNotice) {
-                window.showConnectHubNotice("Call ended", "The other person ended the call.", "info");
-            }
-
+            if (window.stopKChatRingtone) window.stopKChatRingtone();
             hideCallPanel();
         });
 
