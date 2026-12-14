@@ -1908,6 +1908,7 @@
 
                 window.showKChatToast("Call could not be started", window.getKChatCallErrorMessage(error, "signal"), "danger");
 
+                window.stopKChatRingtone?.();
                 hideCallPanel();
             }
         }
