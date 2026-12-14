@@ -50,7 +50,7 @@
                             <span class="text-white-50">
                                 ● Last seen:
                                 @(((DateTime)ViewBag.ChatUserLastSeen)
-                                                            .ToLocalTime()
+                                                            .ToIndiaTime()
                                                             .ToString("dd MMM, hh:mm tt"))
                         </span>
                                                 }
@@ -235,7 +235,7 @@
                             <div class="d-flex justify-content-end align-items-center gap-2 mt-1">
 
                                 <small class="text-muted">
-                                    @message.SentAt.ToLocalTime().ToString("hh:mm tt")
+                                    @message.SentAt.ToIndiaTime().ToString("hh:mm tt")
                                 </small>
 
                                 @if (isMine)
@@ -313,7 +313,7 @@
                         </span>
                         <span class="d-flex flex-column">
                         <strong class="small @(missedCall ? "text-danger" : "text-dark")">@callLabel</strong>
-                        <small class="text-muted">@(call.StartedAt.ToLocalTime().ToString("dd MMM, hh:mm tt"))@(callDuration != null ? " · " + callDuration : "")</small>
+                        <small class="text-muted">@(call.StartedAt.ToIndiaTime().ToString("dd MMM, hh:mm tt"))@(callDuration != null ? " · " + callDuration : "")</small>
                         </span>
                         </div>
                         </div>
@@ -1097,9 +1097,8 @@
             time.className = "text-muted";
 
             time.textContent =
-                new Date(message.sentAt).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit"
+                kchatUtcDate(message.sentAt).toLocaleTimeString("en-IN", {
+                    timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: true
                 });
 
             footer.appendChild(time);
@@ -1637,6 +1636,14 @@
 
 
         // =====================================
+        function kchatUtcDate(value) {
+    if (!value) return new Date(NaN);
+    if (value instanceof Date) return value;
+    const text = String(value);
+    // Treat timezone-less server timestamps as UTC, never as browser-local time.
+    return new Date(/[zZ]|[+-]\\d{2}:?\\d{2}$/.test(text) ? text : text + "Z");
+}
+
         // CALL VARIABLES
         // =====================================
 
@@ -1692,8 +1699,8 @@
             title.textContent = label;
             const time = document.createElement("small");
             time.className = "text-muted";
-            time.textContent = new Date(call.startedAt).toLocaleString("en-IN", {
-                day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true
+            time.textContent = kchatUtcDate(call.startedAt).toLocaleString("en-IN", {
+                timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true
             }) + duration;
             copy.append(title, time);
             inner.append(iconWrap, copy);
