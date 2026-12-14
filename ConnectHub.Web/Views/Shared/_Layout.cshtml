@@ -304,10 +304,13 @@
                 // Keep one shared ChatHub connection for the whole signed-in site.
                 // Pages must await this helper instead of creating/starting their own hub.
                 window.chatConnectionStartPromise = window.chatListConnection.start()
-                    .then(() => console.log("Global ChatHub Connected"))
+                    .then(() => {
+                        console.log("Global ChatHub Connected");
+                        return true;
+                    })
                     .catch(error => {
                         console.error("Global ChatHub Error:", error);
-                        throw error;
+                        return false;
                     });
 
                 window.kchatEnsureChatConnection = async function () {
@@ -317,16 +320,20 @@
                     if (state === signalR.HubConnectionState.Connecting &&
                         window.chatConnectionStartPromise) {
                         await window.chatConnectionStartPromise;
-                        return;
+                        if (window.chatListConnection.state === signalR.HubConnectionState.Connected) return;
                     }
 
-                    if (state === signalR.HubConnectionState.Disconnected) {
-                        window.chatConnectionStartPromise = window.chatListConnection.start();
-                        try {
-                            await window.chatConnectionStartPromise;
-                        } finally {
-                            window.chatConnectionStartPromise = null;
+                    if (window.chatListConnection.state === signalR.HubConnectionState.Disconnected) {
+                        window.chatConnectionStartPromise = window.chatListConnection.start()
+                            .catch(error => {
+                                console.error("Global ChatHub retry failed:", error);
+                                return false;
+                            });
+                        await window.chatConnectionStartPromise;
+                        if (window.chatListConnection.state !== signalR.HubConnectionState.Connected) {
+                            throw new Error("Chat connection could not be established.");
                         }
+                        window.chatConnectionStartPromise = null;
                         return;
                     }
 
